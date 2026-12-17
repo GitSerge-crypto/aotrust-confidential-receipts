@@ -1,0 +1,15 @@
+{
+ "status": "notarized",
+ "job_id": "32ca7234-2d34-4639-b317-baa492dc1c42",
+ "pdr_b64": "AwEFKz8kawAAAABub3Rhcnktbm9kZS5uZWFyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANJmdYVgSZ6qtdMUexZFPouRjBiBcgLveSHJaiu8rc8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABA3IdUKAI11Er8CaLdBpswzDoBTYGgidfGwIpxCNdGoZvrvL6dXpzcnIt4NCbOFhAgWNlgnQemSa8Xj04chvcAaTsSc8mZiExltp6Ix//OIg7+0RvTWtOKTCJERpLz3ws=",
+ "tx_hash": "0x40dc8754280235d44afc09a2dd069b30cc3a014d81a089d7c6c08a7108d746a1",
+ "payment_hash": "40dc8754280235d44afc09a2dd069b30cc3a014d81a089d7c6c08a7108d746a1",
+ "payment_anchor_type": "X402_BASE",
+ "network": "eip155:8453",
+ "registration_role": "first",
+ "first_seen_at": 1797537579,
+ "first_seen_at_iso": "2026-12-17T19:59:39Z",
+ "first_pdr_id": "40dc8754",
+ "registrations": 1,
+ "settlement": "verified"
+}

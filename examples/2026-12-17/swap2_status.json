@@ -1,0 +1,85 @@
+{
+ "status": "SUCCESS",
+ "updatedAt": "2026-12-17T20:03:29.000Z",
+ "correlationId": "6351be1e-c3ff-400c-9acb-a831d4015965",
+ "swapDetails": {
+  "depositedAmount": "1989391968974989583",
+  "depositedAmountUsd": "1.988526583468",
+  "depositedAmountFormatted": "1.989391968974989583",
+  "intentHashes": [
+   "7w1pG2hDx5BpDmKSjY9zgjGHvt3B5jrub4V3ARt3kSp1",
+   "F5eM7GiEgefRBKdsdcxAUcYxii5Rxii7R8eoKci47vQW"
+  ],
+  "nearTxHashes": [
+   "86YMpAXSckq1CQqvLn2Vqi6yAfidLo3RY7f42gUyiizw",
+   "EX9tb9p29kucL1tZ8NwCRWdMvvchWs5r29ua5Tgno9bg",
+   "ENVQthh4zG89CAcBgqCUH5SWJs4trkciimFT48KZXJrW",
+   "7mZ6DG2JuUcY6YSiXGNh3DGo2HPMQH74qHVLzTb5Ptc1"
+  ],
+  "amountIn": "1989391968974989583",
+  "amountInFormatted": "1.989391968974989583",
+  "amountInUsd": "1.988526583468",
+  "amountOut": "1986391",
+  "amountOutFormatted": "1.986391",
+  "amountOutUsd": "1.985526919915",
+  "slippage": 0,
+  "refundedAmount": "0",
+  "refundedAmountFormatted": "0",
+  "refundedAmountUsd": "0",
+  "refundReason": null,
+  "refundFee": "10004351895506891",
+  "withdrawFee": "2400",
+  "originChainTxHashes": [
+   {
+    "hash": "0x75e71d4836144ab7ae378cdac69153a2f3e591444e5435a9329592ceabdb0263",
+    "explorerUrl": ""
+   }
+  ],
+  "destinationChainTxHashes": [
+   {
+    "hash": "0x47bd5b796530a17464b3befc25b50c71db55c76ab08e5036765a89545fba239f",
+    "explorerUrl": ""
+   }
+  ]
+ },
+ "quoteResponse": {
+  "timestamp": "2026-12-17T20:02:06.603Z",
+  "signature": "ed25519:3iqXkwF5nedDbAaNGN3tdKPRqMULFdmoyYV1ExyowG6sPGFvXxMrbqpaRLv5nPZeqF6z8bxc9veA7E53MXujjXMQ",
+  "quoteRequest": {
+   "dry": false,
+   "swapType": "EXACT_INPUT",
+   "depositMode": "SIMPLE",
+   "slippageTolerance": 100,
+   "originAsset": "nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near",
+   "depositType": "ORIGIN_CHAIN",
+   "destinationAsset": "nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near",
+   "amount": "1989391968974989583",
+   "refundTo": "0x9727Db8c3A2157666c91A3C5ec58c182791f8a9D",
+   "refundType": "ORIGIN_CHAIN",
+   "recipient": "0x97E9af6B4d8a49f509DA99afaB954429Ab8Cc800",
+   "recipientType": "DESTINATION_CHAIN",
+   "deadline": "2026-12-17T20:32:06.000Z",
+   "appFees": [],
+   "virtualChainRecipient": null,
+   "virtualChainRefundRecipient": null,
+   "referral": null,
+   "confidentiality": "basic"
+  },
+  "quote": {
+   "amountIn": "1989391968974989583",
+   "amountInFormatted": "1.989391968974989583",
+   "amountInUsd": "1.988526583468",
+   "minAmountIn": "1989391968974989583",
+   "amountOut": "1986391",
+   "amountOutFormatted": "1.986391",
+   "amountOutUsd": "1.985526919915",
+   "minAmountOut": "1966527",
+   "timeWhenInactive": "2026-12-20T20:32:06.000Z",
+   "depositAddress": "0xFD0B00a0e0d741c242D7C1c25e9F2038CF1FE6A5",
+   "deadline": "2026-12-20T20:32:06.000Z",
+   "timeEstimate": 39,
+   "refundFee": "10004351895506891",
+   "withdrawFee": "2400"
+  }
+ }
+}
