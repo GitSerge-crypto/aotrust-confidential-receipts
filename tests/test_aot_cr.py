@@ -28,21 +28,23 @@ def load(name):
 
 
 def test_build_from_status_reproduces_example():
+    quote = load("swap1_quote.json")
     status = load("swap1_status.json")
     example = load("receipt.aot.json")
     salts = [s["salt"] for s in sorted(example["slots"], key=lambda s: s["index"])]
     created_at = next(s["value"] for s in example["slots"] if s["index"] == 1)
-    receipt = build_receipt(status, created_at=created_at, salts=salts)
+    receipt = build_receipt(quote, status, created_at=created_at, salts=salts)
     assert len(receipt["slots"]) == 17
     assert [s["key"] for s in receipt["slots"]] == SLOT_KEYS
-    assert receipt["merkle"]["root"] == "d266758560499eaab5d3147b16453e8b918c18817202ef7921c96a2bbcadcf07"
+    assert receipt["merkle"]["root"] == "ce738f9fb3b7413e011ca3a190cc50fadd30095f3d3a55cda171912a57db8174"
     assert receipt == example
     validate_receipt(receipt)
 
 
 def test_build_random_salts_has_17_slots():
+    quote = load("swap1_quote.json")
     status = load("swap1_status.json")
-    receipt = build_receipt(status)
+    receipt = build_receipt(quote, status)
     assert len(receipt["slots"]) == 17
     assert [s["index"] for s in receipt["slots"]] == list(range(17))
     assert len(receipt["merkle"]["root"]) == 64
@@ -89,21 +91,21 @@ def test_pdr_signature_and_payload_hash():
     assert result["payload_hash_matches_root"] is True
     assert result["payload_hash"] == receipt["merkle"]["root"]
     assert result["issuer"] == "notary-node.near"
-    assert result["timestamp_utc"] == 1797537579
+    assert result["timestamp_utc"] == 1797539719
     tampered = pdr["pdr_b64"][:-4] + ("AAAA" if not pdr["pdr_b64"].endswith("AAAA") else "BBBB")
     assert bundle.verify_pdr(tampered)["signature_valid"] is False
 
 
 def test_ledger_inclusion():
-    proof = load("anchor_proof_291.json")
-    verify = load("pdr_verify_40dc8754.json")
+    proof = load("anchor_proof_292.json")
+    verify = load("pdr_verify_88f40035.json")
     receipt = load("receipt.aot.json")
     leaf_data = bytes.fromhex(verify["leaf_data"])
     assert len(leaf_data) == 145
     assert leaf_data[73:105].hex() == receipt["merkle"]["root"]
     path = [bytes.fromhex(h) for h in proof["path"]]
     root = bytes.fromhex(proof["root"])
-    assert proof["root"] == "a1bbedc59f56a694292af7699ecc4586f845c724e35eee4f81692d466e61fb1c"
+    assert proof["root"] == "aacd1e2b4d89ad0b0883910c4b629aec08055255602d015d00cd4e6d59889950"
     assert bundle.verify_ledger_inclusion(leaf_data, proof["index"], proof["size"], path, root)
     bad = bytearray(leaf_data)
     bad[-1] ^= 1
@@ -124,21 +126,23 @@ def test_quote_signature():
     assert bundle.verify_quote_signature(tampered) is False
     status = load("swap1_status.json")
     # /v0/status strips quoteWaitingTimeMs from its embedded quoteResponse, so
-    # the strict check on that copy fails while the original quote verifies.
+    # the strict check on that copy fails while the original quote (slot 15) verifies.
     assert bundle.verify_quote_signature(status["quoteResponse"]) is False
+    receipt = load("receipt.aot.json")
+    assert bundle.verify_quote_signature(receipt["slots"][15]["value"]) is True
 
 
 def test_view_and_full():
     receipt = load("receipt.aot.json")
     anchor = load("pdr_swap1.json")
-    ledger = load("anchor_proof_291.json")
-    view = bundle.build_view(receipt, [0, 1, 5, 6, 11], anchor, ledger, EX / "anchor_proof_291.json")
+    ledger = load("anchor_proof_292.json")
+    view = bundle.build_view(receipt, [0, 1, 5, 6, 11], anchor, ledger, EX / "anchor_proof_292.json")
     assert view["schema"] == "aot-cr1-view"
     assert [r["index"] for r in view["revealed"]] == [0, 1, 5, 6, 11]
-    assert view["anchor"]["shield_id"] == "40dc8754"
-    assert view["anchor"]["ledger"]["index"] == 297
-    assert view["anchor"]["ledger"]["size"] == 298
-    assert view["anchor"]["ledger"]["anchor_seq"] == 123
+    assert view["anchor"]["shield_id"] == "88f40035"
+    assert view["anchor"]["ledger"]["index"] == 298
+    assert view["anchor"]["ledger"]["size"] == 299
+    assert view["anchor"]["ledger"]["anchor_seq"] == 124
     assert len(view["merkle"]["leaves"]) == 17
     for item in view["revealed"]:
         leaf = leaf_hash(item["index"], item["key"], item["value"], item["salt"])
@@ -147,14 +151,10 @@ def test_view_and_full():
     hidden = set(range(17)) - {0, 1, 5, 6, 11}
     assert hidden.isdisjoint({r["index"] for r in view["revealed"]})
 
-    context = load("swap1_quote.json")
-    full = bundle.build_full(receipt, anchor, ledger, EX / "anchor_proof_291.json",
-                             quote_context=context)
+    full = bundle.build_full(receipt, anchor, ledger, EX / "anchor_proof_292.json")
     assert full["schema"] == "aot-cr1-full"
     assert len(full["slots"]) == 17
     assert [s["index"] for s in full["slots"]] == list(range(17))
     assert full["merkle"]["root"] == view["merkle"]["root"]
     assert full["anchor"] == view["anchor"]
-    assert bundle.verify_quote_signature(full["slots"][15]["value"]) is False
-    assert full["quote_context"]["signature"] == full["slots"][15]["value"]["signature"]
-    assert bundle.verify_quote_signature(full["quote_context"]) is True
+    assert bundle.verify_quote_signature(full["slots"][15]["value"]) is True

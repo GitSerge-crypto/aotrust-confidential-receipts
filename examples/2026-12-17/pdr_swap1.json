@@ -1,15 +1,15 @@
 {
  "status": "notarized",
- "job_id": "32ca7234-2d34-4639-b317-baa492dc1c42",
- "pdr_b64": "AwEFKz8kawAAAABub3Rhcnktbm9kZS5uZWFyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANJmdYVgSZ6qtdMUexZFPouRjBiBcgLveSHJaiu8rc8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABA3IdUKAI11Er8CaLdBpswzDoBTYGgidfGwIpxCNdGoZvrvL6dXpzcnIt4NCbOFhAgWNlgnQemSa8Xj04chvcAaTsSc8mZiExltp6Ix//OIg7+0RvTWtOKTCJERpLz3ws=",
- "tx_hash": "0x40dc8754280235d44afc09a2dd069b30cc3a014d81a089d7c6c08a7108d746a1",
- "payment_hash": "40dc8754280235d44afc09a2dd069b30cc3a014d81a089d7c6c08a7108d746a1",
+ "job_id": "9cb991d6-a8b6-4ce3-8833-a93f300bb700",
+ "pdr_b64": "AwEFh0ckawAAAABub3Rhcnktbm9kZS5uZWFyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM5zj5+zt0E+ARyjoZDMUPrdMAlfPTpVzaFxkSpX24F0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACI9AA1pE0lJ7WzRRqRNL96A94OFwlHDgLZRT1HayONm7WgLEklT4VkpvzFj/5EQkIFCpEiAp5MxLZElpFMfo3f+tbidrHnfctKZvvauBwTOsrptegRj2QEt++7v5JDzwA=",
+ "tx_hash": "0x88f40035a44d2527b5b3451a9134bf7a03de0e1709470e02d9453d476b238d9b",
+ "payment_hash": "88f40035a44d2527b5b3451a9134bf7a03de0e1709470e02d9453d476b238d9b",
  "payment_anchor_type": "X402_BASE",
  "network": "eip155:8453",
  "registration_role": "first",
- "first_seen_at": 1797537579,
- "first_seen_at_iso": "2026-12-17T19:59:39Z",
- "first_pdr_id": "40dc8754",
+ "first_seen_at": 1797539719,
+ "first_seen_at_iso": "2026-12-17T20:35:19Z",
+ "first_pdr_id": "88f40035",
  "registrations": 1,
  "settlement": "verified"
 }

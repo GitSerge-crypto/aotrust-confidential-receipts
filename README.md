@@ -45,24 +45,28 @@ Hashes:
 
 ## Quickstart
 
-Build a receipt from a status response that contains `quoteResponse` and `swapDetails`:
+Build a receipt from the original `/v0/quote` response and the `/v0/status` response. Slot 15 (`raw_1click_quote`) must be the original quote response, so pass it with `--quote`:
 
 ```bash
-python3 bundle.py build --status examples/2026-12-17/swap1_status.json --out receipt.aot.json
+python3 bundle.py build \
+  --quote examples/2026-12-17/swap1_quote.json \
+  --status examples/2026-12-17/swap1_status.json \
+  --out receipt.aot.json
 ```
 
-Separate quote and status inputs are supported with `--quote quote.json --status status.json`.
+If only `--status` is supplied, `bundle.py` falls back to the `quoteResponse` embedded in the status response. `/v0/status` returns a `quoteResponse` whose `quoteRequest` may omit optional request fields such as `quoteWaitingTimeMs`, which are covered by the 1Click signature, so use the original `/v0/quote` response for strict verification.
 
 To reproduce the exact example commitment from `examples/2026-12-17/receipt.aot.json` (same salts and `createdAt`):
 
 ```bash
 python3 bundle.py build \
+  --quote examples/2026-12-17/swap1_quote.json \
   --status examples/2026-12-17/swap1_status.json \
   --salts-from examples/2026-12-17/receipt.aot.json \
   --out /tmp/receipt.aot.json
 ```
 
-In normal use, salts are generated with `secrets.token_hex(16)` for every build. Random salts are required so that hidden values cannot be guessed by recomputing leaves. If a `receipt.aot.json` with identical slot values is already next to the status file, `bundle.py build` reuses its salts so the same root is reproduced; this is how the example command above yields root `d266758560499eaab5d3147b16453e8b918c18817202ef7921c96a2bbcadcf07` without `--salts-from`.
+In normal use, salts are generated with `secrets.token_hex(16)` for every build. Random salts are required so that hidden values cannot be guessed by recomputing leaves.
 
 Create a Selective View (here revealing slots 0, 1, 5, 6, 11):
 
@@ -70,7 +74,7 @@ Create a Selective View (here revealing slots 0, 1, 5, 6, 11):
 python3 bundle.py view examples/2026-12-17/receipt.aot.json \
   --fields 0,1,5,6,11 \
   --anchor examples/2026-12-17/pdr_swap1.json \
-  --ledger examples/2026-12-17/anchor_proof_291.json \
+  --ledger examples/2026-12-17/anchor_proof_292.json \
   --out examples/2026-12-17/view.json
 ```
 
@@ -79,11 +83,11 @@ Create a Full Audit View:
 ```bash
 python3 bundle.py full examples/2026-12-17/receipt.aot.json \
   --anchor examples/2026-12-17/pdr_swap1.json \
-  --ledger examples/2026-12-17/anchor_proof_291.json \
+  --ledger examples/2026-12-17/anchor_proof_292.json \
   --out examples/2026-12-17/full.json
 ```
 
-`bundle.py full` looks for the original `/v0/quote` response next to the receipt when its signature and timestamp match slot 15, and records it as `quote_context`. This is needed for the live example because the status response embeds a `quoteResponse` copy whose `quoteRequest` omits `quoteWaitingTimeMs`, which is part of the payload signed by 1Click. The signature in slot 15 is committed, and the verifier cross-checks the context against slot 15 before accepting it.
+Slot 15 (`raw_1click_quote`) holds the original `/v0/quote` response, including its 1Click signature, so the verifier reconstructs the signed payload directly from the committed slot. The `/v0/status` response embeds a `quoteResponse` whose `quoteRequest` may omit optional fields such as `quoteWaitingTimeMs`; those fields are part of the signed payload, so the original `/v0/quote` response is required for the strict 1Click signature check. The verifier keeps a `quote_context` fallback for older bundles whose slot 15 came from `/v0/status`, but it is not needed when the receipt is built with `--quote`.
 
 ## Verification
 
@@ -121,7 +125,7 @@ Does not prove:
 - It does not prove that no other payments exist, or that the payment is the only activity of the address.
 - It does not hide deposit or payout transactions from public chains. Public chain data, including deposit and payout transactions, remains visible per the 1Click terms (ToS 7.1).
 - The `confidentiality` field in the 1Click quote request is not covered by the 1Click signature. It is included in `raw_1click_quote` as a request copy, but the SDK's signed payload construction does not include that field.
-- The live example's status response omits `quoteWaitingTimeMs` from its embedded `quoteRequest`; `full.json` includes the original `/v0/quote` response as `quote_context` so the committed signature can be verified.
+- The example receipt commits the original `/v0/quote` response as slot 15, because the `/v0/status` response omits `quoteWaitingTimeMs` from its embedded `quoteRequest` and that field is covered by the 1Click signature.
 
 ## Comparison
 
@@ -134,8 +138,8 @@ Does not prove:
 
 1. Request a quote from 1Click `/v0/quote` (use `confidentiality: "basic"` for the Confidential Intents track).
 2. Execute the swap and keep the quote response.
-3. Fetch `/v0/status` (it contains `quoteResponse` and `swapDetails`).
-4. Build `receipt.aot.json` with `bundle.py build`.
+3. Fetch `/v0/status` (it contains `swapDetails` and a `quoteResponse` copy).
+4. Build `receipt.aot.json` with `bundle.py build --quote quote.json --status status.json`.
 5. Notarize the root with AOTrust (`POST /notarize`, x402, $0.01 on Base) to obtain the PDR.
 6. Wait for the anchor and obtain the anchor proof (`anchor_proof`, `pdr_verify`).
 7. Create `view.json` or `full.json` with `bundle.py` and share it with your counterparty or auditor.
@@ -144,7 +148,7 @@ Does not prove:
 
 - Repository: https://github.com/GitSerge-crypto/aotrust-confidential-receipts
 - Verifier: `verify.html` (GitHub Pages)
-- Live example verification: https://verify.aotrust.link/s/40dc8754
+- Live example verification: https://verify.aotrust.link/s/88f40035
 - Example folder: `examples/2026-12-17/`
 - Notary public key: https://api.aotrust.link/v1/notary/pubkey
 - 1Click quote signature SDK: `defuse-protocol/one-click-sdk-typescript/src/quote-signature.ts`
