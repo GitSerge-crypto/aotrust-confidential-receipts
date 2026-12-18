@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AOTrust Confidential Receipts — 57-second demo</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --card: #fff; --ink: #1d2430; --muted: #5e6a7a;
+    --line: #dfe4ea; --accent: #2457c5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 56px 20px 72px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .tagline { color: var(--muted); font-size: 17px; margin: 0 0 28px; }
+  p { margin: 0 0 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 22px 24px; margin: 0 0 18px;
+  }
+  .back { margin: 0 0 20px; }
+  .back a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  .back a:hover { text-decoration: underline; }
+  video {
+    display: block; width: 100%; height: auto;
+    border-radius: 8px; background: #000;
+  }
+  .caption { color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+  h2 { font-size: 18px; margin: 0 0 10px; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  a.button {
+    display: inline-block; background: var(--accent); color: #fff;
+    text-decoration: none; font-weight: 600; border-radius: 8px;
+    padding: 11px 18px;
+  }
+  a.button:hover { background: #1b47a8; }
+  .links a { color: var(--accent); text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+  .muted { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="back"><a href="./index.html">← Back to overview</a></div>
+  <h1>AOTrust Confidential Receipts — 57-second demo</h1>
+  <p class="tagline">Selective disclosure and non-equivocation for a private NEAR Intents payment.</p>
+
+  <div class="card">
+    <video controls preload="metadata" playsinline width="100%" src="video/aotrust_confidential_receipts_video_2026-12-18.mp4"></video>
+    <p class="caption">57-second demo, 1920x1080.</p>
+  </div>
+
+  <div class="card">
+    <h2>What the video shows</h2>
+    <p>
+      A real private swap through NEAR Intents (1Click) with <code>confidentiality: basic</code>. Its 17 fields are
+      committed into a salted Merkle tree and the root is anchored in the NEAR mainnet transparency log.
+    </p>
+    <p>
+      The owner reveals a selective view and the verifier reports VERIFIED; changing one character in a revealed
+      field turns the result INVALID. The full audit view then runs the strict 1Click quote signature check directly
+      on slot 15 and links the execution transactions.
+    </p>
+  </div>
+
+  <div class="card links">
+    <h2>Links</h2>
+    <ul>
+      <li><a href="https://github.com/GitSerge-crypto/aotrust-confidential-receipts" target="_blank" rel="noopener">Repository: GitSerge-crypto/aotrust-confidential-receipts</a></li>
+      <li><a href="./verify.html">Verifier (verify.html)</a></li>
+      <li><a href="https://verify.aotrust.link/s/88f40035" target="_blank" rel="noopener">Live receipt: verify.aotrust.link/s/88f40035</a></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <a class="button" href="./verify.html">Verify a receipt</a>
+    <p class="muted" style="margin-top:14px">The verifier is fully offline and self-contained. See <a href="https://github.com/GitSerge-crypto/aotrust-confidential-receipts#readme">README</a> and <a href="https://github.com/GitSerge-crypto/aotrust-confidential-receipts/blob/main/DISCLOSURE.md">DISCLOSURE.md</a> for details.</p>
+  </div>
+</main>
+</body>
+</html>
