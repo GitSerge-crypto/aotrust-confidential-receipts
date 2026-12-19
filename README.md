@@ -23,7 +23,8 @@ AOTrust works as a blind root notary. The server receives a 32-byte Merkle root 
 - `aot_cr.js`: shared JavaScript module (canonical JSON, leaf/node hashing, Merkle proofs, receipt/view/full builders); cross-language tested against the Python implementation.
 - `builder.html`: browser receipt builder (load a 1Click quote, pick revealed slots, download receipt/view/full).
 - `index.html`: landing page for GitHub Pages.
-- `examples/2026-12-17/`: live example based on a real NEAR Intents swap, including receipt, selective view, full audit view, PDR and anchor proof.
+- `examples/2026-12-19/`: current live example based on a real NEAR Intents swap (shield `bc863884`, anchor 125), including receipt, selective view, full audit view, PDR and anchor proof.
+- `examples/2026-12-17/`: first live example (shield `88f40035`, anchor 124), kept for reference.
 - `tests/test_aot_cr.py`: pytest suite.
 
 ## Receipt schema
@@ -67,7 +68,7 @@ There are two hashing formats in play, and they are different on purpose:
 - **AOT-CR1 (strings, lowercase hex).** As above: string prefixes and lowercase hex digests.
 - **AOTrust hourly log (binary, raw bytes).** The log that gets anchored to NEAR mainnet is a binary Merkle log: `leaf = SHA256(0x00 || leaf_data)`, internal node = `SHA256(0x01 || left_bytes || right_bytes)`, digests are 32 raw bytes. The log leaf carries the receipt root as its work hash: `work_hash = leaf_data[73:105]` (32 bytes) equals `merkle.root` decoded from hex.
 
-So the anchor chain is two-tier: receipt root `ce738f9f...` (AOT-CR1) -> the commitment leaf at index 298 in the hourly log -> log root `aacd1e2b4d89ad0b0883910c4b629aec08055255602d015d00cd4e6d59889950` (tree size 299) -> anchored on NEAR mainnet at sequence 124. `get_root(124)` on `notary-node.near` returns that log root.
+So the anchor chain is two-tier: receipt root `55878ee6...` (AOT-CR1) -> the commitment leaf at index 299 in the hourly log -> log root `615d4408c79d04592a04494cfb855fd9ab745bcdbdf446b95985fe11fa4c4362` (tree size 300) -> anchored on NEAR mainnet at sequence 125. `get_root(125)` on `notary-node.near` returns that log root.
 
 ## Quickstart
 
@@ -77,20 +78,20 @@ Or build from the command line. Build a receipt from the original `/v0/quote` re
 
 ```bash
 python3 bundle.py build \
-  --quote examples/2026-12-17/swap1_quote.json \
-  --status examples/2026-12-17/swap1_status.json \
+  --quote examples/2026-12-19/swap1_quote.json \
+  --status examples/2026-12-19/swap1_status.json \
   --out receipt.aot.json
 ```
 
 If only `--status` is supplied, `bundle.py` falls back to the `quoteResponse` embedded in the status response. `/v0/status` returns a `quoteResponse` whose `quoteRequest` may omit optional request fields such as `quoteWaitingTimeMs`, which are covered by the 1Click signature, so use the original `/v0/quote` response for strict verification.
 
-To reproduce the exact example commitment from `examples/2026-12-17/receipt.aot.json` (same salts and `createdAt`):
+To reproduce the exact example commitment from `examples/2026-12-19/receipt.aot.json` (same salts and `createdAt`):
 
 ```bash
 python3 bundle.py build \
-  --quote examples/2026-12-17/swap1_quote.json \
-  --status examples/2026-12-17/swap1_status.json \
-  --salts-from examples/2026-12-17/receipt.aot.json \
+  --quote examples/2026-12-19/swap1_quote.json \
+  --status examples/2026-12-19/swap1_status.json \
+  --salts-from examples/2026-12-19/receipt.aot.json \
   --out /tmp/receipt.aot.json
 ```
 
@@ -99,20 +100,20 @@ In normal use, salts are generated with `secrets.token_hex(16)` for every build.
 Create a Selective View (here revealing slots 0, 1, 5, 6, 11):
 
 ```bash
-python3 bundle.py view examples/2026-12-17/receipt.aot.json \
+python3 bundle.py view examples/2026-12-19/receipt.aot.json \
   --fields 0,1,5,6,11 \
-  --anchor examples/2026-12-17/pdr_swap1.json \
-  --ledger examples/2026-12-17/anchor_proof_292.json \
-  --out examples/2026-12-17/view.json
+  --anchor examples/2026-12-19/pdr_swap1.json \
+  --ledger examples/2026-12-19/anchor_proof_293.json \
+  --out examples/2026-12-19/view.json
 ```
 
 Create a Full Audit View:
 
 ```bash
-python3 bundle.py full examples/2026-12-17/receipt.aot.json \
-  --anchor examples/2026-12-17/pdr_swap1.json \
-  --ledger examples/2026-12-17/anchor_proof_292.json \
-  --out examples/2026-12-17/full.json
+python3 bundle.py full examples/2026-12-19/receipt.aot.json \
+  --anchor examples/2026-12-19/pdr_swap1.json \
+  --ledger examples/2026-12-19/anchor_proof_293.json \
+  --out examples/2026-12-19/full.json
 ```
 
 Slot 15 (`raw_1click_quote`) holds the original `/v0/quote` response, including its 1Click signature, so the verifier reconstructs the signed payload directly from the committed slot. The signed payload is `stringify({ ...quoteRequest, ...quoteResponse, timestamp })` per the 1Click SDK (`defuse-protocol/one-click-sdk-typescript/src/quote-signature.ts`). The `/v0/status` response embeds a `quoteResponse` whose `quoteRequest` may omit optional fields such as `quoteWaitingTimeMs`; those fields are part of the signed payload, so the original `/v0/quote` response is required for the strict 1Click signature check. The verifier keeps a `quote_context` fallback for older bundles whose slot 15 came from `/v0/status`, but it is not needed when the receipt is built with `--quote`.
@@ -178,7 +179,7 @@ The live example is a real 2 USDC swap: Base USDC to BSC USDC through NEAR Inten
 
 Pre-existing AOTrust infrastructure (before 2026-12-15): the notary (PDR receipts, x402, $0.01 on Base), the anchor contract `notary-node.near` (`anchor(root)`, `get_root(seq)`, `sequence()`), the hourly log, the notary public key.
 
-Built during the BNB Privacy Hackathon (2026-12-15 to 2027-01-15): the AOT-CR1 receipt format and its 17-slot schema, the Python builder (`src/aot_cr.py`, `bundle.py`), the single-file browser verifier (`verify.html`), the live example receipt (real swap, shield `88f40035`, anchor 124), the video, and the README.
+Built during the BNB Privacy Hackathon (2026-12-15 to 2027-01-15): the AOT-CR1 receipt format and its 17-slot schema, the Python builder (`src/aot_cr.py`, `bundle.py`), the single-file browser verifier (`verify.html`), the live example receipt (real swaps; shields `88f40035` and `bc863884`; anchors 124 and 125), the video, and the README.
 
 ## Comparison
 
@@ -202,8 +203,8 @@ Built during the BNB Privacy Hackathon (2026-12-15 to 2027-01-15): the AOT-CR1 r
 - Repository: https://github.com/GitSerge-crypto/aotrust-confidential-receipts
 - Verifier: `verify.html` (GitHub Pages)
 - Builder: `builder.html` (GitHub Pages)
-- Live example verification: https://verify.aotrust.link/s/88f40035
-- Example folder: `examples/2026-12-17/`
+- Live example verification: https://verify.aotrust.link/s/bc863884
+- Example folder: `examples/2026-12-19/`
 - Notary public key: https://api.aotrust.link/v1/notary/pubkey
 - 1Click quote signature SDK: `defuse-protocol/one-click-sdk-typescript/src/quote-signature.ts`
-- NEAR mainnet anchor transaction: https://nearblocks.io/txns/HJwXJM5EKCyPnYBm7hS2icFsarLabxH25jnaAiqTUPwA
+- NEAR mainnet anchor transaction: https://nearblocks.io/txns/8p6UmPg9iugKGLchPD4oQpNKEAMhdPGvGq7ziRbChuaX
