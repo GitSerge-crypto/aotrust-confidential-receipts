@@ -22,6 +22,7 @@ AOTrust works as a blind root notary. The server receives a 32-byte Merkle root 
 - `verify.html`: self-contained offline verifier (inline Ed25519, no CDN, optional NEAR RPC check by button).
 - `aot_cr.js`: shared JavaScript module (canonical JSON, leaf/node hashing, Merkle proofs, receipt/view/full builders); cross-language tested against the Python implementation.
 - `builder.html`: browser receipt builder (load a 1Click quote, pick revealed slots, download receipt/view/full).
+- `video.html`: demo video page (75 s, current; embeds `video/aotrust_confidential_receipts_v2_2026-12-19.mp4`).
 - `index.html`: landing page for GitHub Pages.
 - `examples/2026-12-19/`: current live example based on a real NEAR Intents swap (shield `bc863884`, anchor 125), including receipt, selective view, full audit view, PDR and anchor proof.
 - `examples/2026-12-17/`: first live example (shield `88f40035`, anchor 124), kept for reference.
@@ -203,6 +204,7 @@ Built during the BNB Privacy Hackathon (2026-12-15 to 2027-01-15): the AOT-CR1 r
 - Repository: https://github.com/GitSerge-crypto/aotrust-confidential-receipts
 - Verifier: `verify.html` (GitHub Pages)
 - Builder: `builder.html` (GitHub Pages)
+- Video demo: `video.html` (75 s, GitHub Pages)
 - Live example verification: https://verify.aotrust.link/s/bc863884
 - Example folder: `examples/2026-12-19/`
 - Notary public key: https://api.aotrust.link/v1/notary/pubkey
