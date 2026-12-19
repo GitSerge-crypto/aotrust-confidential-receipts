@@ -108,6 +108,30 @@
   .kv dd { margin: 0; word-break: break-word; }
   .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
   .tamper-on { border-color: var(--bad); color: var(--bad); }
+  .pill.draft { background: var(--na-bg); color: var(--na); border-color: #d8dee7; }
+  .badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .badge-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .badge-label { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 4px; }
+  .badge-value { font-weight: 700; font-size: 15px; }
+  .badge-card.good { border-color: #b7e2cc; background: var(--ok-bg); }
+  .badge-card.good .badge-value { color: var(--ok); }
+  .badge-card.bad { border-color: #f1b8b3; background: var(--bad-bg); }
+  .badge-card.bad .badge-value { color: var(--bad); }
+  .badge-card.neutral { border-color: #d8dee7; background: var(--na-bg); }
+  .badge-card.neutral .badge-value { color: var(--na); }
+  .badge-card.pending { border-color: #efd08a; background: var(--warn-bg); }
+  .badge-card.pending .badge-value { color: var(--warn); }
+  .chain-flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .chain-node { background: #f1f4f8; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .chain-arrow { color: var(--muted); }
+  textarea.anchor-proof {
+    width: 100%; min-height: 90px; resize: vertical;
+    font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+    background: #fbfcfe; color: var(--ink);
+  }
+  .proof-msg { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .proof-msg.bad { color: var(--bad); }
 </style>
 </head>
 <body>
@@ -127,12 +151,29 @@
     </div>
   </div>
 
-  <div id="verdict" class="verdict hidden"></div>
+  <div id="loadError" class="verdict invalid hidden"></div>
+  <div id="badges" class="badges hidden"></div>
 
   <div id="controls" class="row hidden" style="margin-bottom:16px">
     <button id="tamper" type="button">Tamper a revealed field</button>
     <button id="clear" type="button">Load another file</button>
     <span id="fileInfo" class="sub"></span>
+  </div>
+
+  <div id="proofCard" class="card hidden">
+    <h2 style="font-size:16px;margin:0 0 10px">Anchor proof</h2>
+    <p class="note" style="margin-top:0">Paste an <code>anchor_proof</code> JSON (or choose a file) to check inclusion offline. A manually supplied proof is shown as OFFLINE-SUPPLIED, never VERIFIED LIVE.</p>
+    <textarea id="anchorProofInput" class="anchor-proof" spellcheck="false" placeholder="{ &quot;root&quot;: &quot;...&quot;, &quot;index&quot;: 298, &quot;size&quot;: 299, &quot;path&quot;: [ ... ], &quot;anchor_seq&quot;: 124 }"></textarea>
+    <div class="row" style="margin-top:10px">
+      <input id="anchorProofFile" type="file" accept="application/json,.json">
+      <button id="applyAnchorProof" type="button">Apply anchor proof</button>
+    </div>
+    <div id="anchorProofMsg" class="proof-msg"></div>
+  </div>
+
+  <div id="chainCard" class="card hidden">
+    <h2 style="font-size:16px;margin:0 0 10px">Anchor chain</h2>
+    <div id="chainBody" class="chain-flow"></div>
   </div>
 
   <div id="checks" class="card hidden">
@@ -778,6 +819,7 @@ let currentDoc = null;
 let tampered = false;
 let loadedName = '';
 let onchainState = { status: 'idle' };
+let anchorProofManual = false;
 let renderSeq = 0;
 
 function esc(s) {
@@ -1196,20 +1238,36 @@ async function checkMerkle(doc, isFull) {
   return { status: errors.length ? 'fail' : 'pass', errors, details };
 }
 
+function anchorHasPdr(anchor) {
+  return !!(anchor && typeof anchor === 'object' && typeof anchor.pdr_b64 === 'string' && anchor.pdr_b64.length > 0);
+}
+
+function ledgerHasProof(ledger) {
+  return !!(ledger && typeof ledger === 'object'
+    && typeof ledger.leaf_data_hex === 'string'
+    && Array.isArray(ledger.path)
+    && Number.isInteger(Number(ledger.index))
+    && Number.isInteger(Number(ledger.size))
+    && typeof ledger.root === 'string');
+}
+
 async function checkPdrAndAnchor(doc) {
-  const errors = [];
-  const details = [];
   const root = (doc.merkle && doc.merkle.root) || '';
   const anchor = doc.anchor;
   if (!anchor || typeof anchor !== 'object') {
-    return { pdr: { status: 'fail', errors: ['anchor section is missing'], details: [] }, anchor: { status: 'fail', errors: ['anchor section is missing'], details: [] } };
+    return {
+      pdr: { status: 'draft', errors: [], details: ['No PDR (draft).'] },
+      anchor: { status: 'draft', errors: [], details: ['No anchor proof (draft).'], offlineValid: false, ledger: null },
+      pdrResult: null,
+      ledgerResult: null,
+    };
   }
-  // PDR
   const pdrErrors = [];
   const pdrDetails = [];
   let pdrResult = null;
-  if (typeof anchor.pdr_b64 !== 'string' || !anchor.pdr_b64) {
-    pdrErrors.push('anchor.pdr_b64 is missing');
+  const hasPdr = anchorHasPdr(anchor);
+  if (!hasPdr) {
+    pdrDetails.push('No PDR (draft).');
   } else {
     try {
       pdrResult = await verifyPdr(anchor.pdr_b64, root);
@@ -1223,11 +1281,20 @@ async function checkPdrAndAnchor(doc) {
       pdrErrors.push('could not parse PDR: ' + e.message);
     }
   }
-  const pdr = { status: pdrErrors.length ? 'fail' : 'pass', errors: pdrErrors, details: pdrDetails };
+  const pdr = { status: !hasPdr ? 'draft' : (pdrErrors.length ? 'fail' : 'pass'), errors: pdrErrors, details: pdrDetails };
 
-  // Anchor / ledger
   const ledger = anchor.ledger;
-  let ledgerResult = null;
+  if (!ledgerHasProof(ledger)) {
+    return {
+      pdr,
+      anchor: hasPdr
+        ? { status: 'pending', errors: [], details: ['PDR present; anchor proof is not supplied yet.'], offlineValid: false, ledger: ledger || null }
+        : { status: 'draft', errors: [], details: ['No anchor proof (draft).'], offlineValid: false, ledger: ledger || null },
+      pdrResult,
+      ledgerResult: null,
+    };
+  }
+  let ledgerResult;
   try {
     ledgerResult = await verifyLedger(ledger, root);
   } catch (e) {
@@ -1235,38 +1302,53 @@ async function checkPdrAndAnchor(doc) {
   }
   const anchorErrors = ledgerResult.errors.slice();
   const anchorDetails = [];
-  if (ledger && typeof ledger === 'object') {
-    if (ledgerResult.leafHash) anchorDetails.push(`Leaf = SHA256(0x00 || leaf_data): ${ledgerResult.leafHash}`);
-    if (ledgerResult.workHash) anchorDetails.push(`work_hash = leaf_data[73:105]: ${ledgerResult.workHash}`);
-    if (ledger.index !== undefined) anchorDetails.push(`Inclusion: index ${ledger.index}, tree size ${ledger.size}`);
-    if (ledger.anchor_seq !== undefined) anchorDetails.push(`Anchor seq: ${ledger.anchor_seq}`);
-    if (ledger.root) anchorDetails.push(`Ledger root: ${ledger.root}`);
-    if (ledgerResult.inclusionValid !== undefined) anchorDetails.push(`RFC 9162 inclusion path valid: ${ledgerResult.inclusionValid}`);
-  }
-  const anchorCheck = { status: anchorErrors.length ? 'fail' : 'pass', errors: anchorErrors, details: anchorDetails };
-  return { pdr, anchor: anchorCheck, pdrResult, ledgerResult };
+  if (ledgerResult.leafHash) anchorDetails.push(`Leaf = SHA256(0x00 || leaf_data): ${ledgerResult.leafHash}`);
+  if (ledgerResult.workHash) anchorDetails.push(`work_hash = leaf_data[73:105]: ${ledgerResult.workHash}`);
+  if (ledger.index !== undefined) anchorDetails.push(`Inclusion: index ${ledger.index}, tree size ${ledger.size}`);
+  if (ledger.anchor_seq !== undefined) anchorDetails.push(`Anchor seq: ${ledger.anchor_seq}`);
+  if (ledger.root) anchorDetails.push(`Ledger root: ${ledger.root}`);
+  if (ledgerResult.inclusionValid !== undefined) anchorDetails.push(`RFC 9162 inclusion path valid: ${ledgerResult.inclusionValid}`);
+  return {
+    pdr,
+    anchor: {
+      status: anchorErrors.length ? 'fail' : 'pass',
+      errors: anchorErrors,
+      details: anchorDetails,
+      offlineValid: anchorErrors.length === 0,
+      ledger,
+    },
+    pdrResult,
+    ledgerResult,
+  };
 }
 
 async function checkFull(doc) {
   const isFull = doc.schema === 'aot-cr1-full';
   const slots = slotMap(doc);
   const rawQuoteSlot = slots.get(15);
-  const rawStatusSlot = slots.get(16);
-  if (!rawQuoteSlot || !rawStatusSlot) {
-    return { status: 'na', errors: [], details: ['Needs full.json, or revealed slots 15 (raw_1click_quote) and 16 (raw_1click_status).'] };
+  if (!rawQuoteSlot) {
+    return { status: 'na', sigStatus: 'not_checked', errors: [], details: ['1CLICK SIG: NOT CHECKED (slot 15 hidden).'] };
   }
   const rawQuote = rawQuoteSlot.value;
-  const rawStatus = rawStatusSlot.value;
   const errors = [];
   const details = [];
-  if (!rawQuote || typeof rawQuote !== 'object' || !rawStatus || typeof rawStatus !== 'object') {
-    errors.push('raw_1click_quote or raw_1click_status is not an object');
-    return { status: 'fail', errors, details };
+  if (!rawQuote || typeof rawQuote !== 'object') {
+    return { status: 'fail', sigStatus: 'invalid', errors: ['slot 15 raw_1click_quote is not an object'], details: [] };
   }
   const sigCheck = await verifyOneClickWithContext(rawQuote, doc);
   details.push(`1Click Ed25519 quote signature: ${sigCheck.ok ? 'valid' : 'INVALID'}`);
   if (sigCheck.note) details.push(sigCheck.note);
   if (!sigCheck.ok) errors.push('1Click quote signature verification failed');
+  const sigStatus = sigCheck.ok ? 'valid' : 'invalid';
+  if (!sigCheck.usedContext && sigCheck.ok) details.push('Strict SDK payload reconstruction verified directly on slot 15.');
+
+  const rawStatusSlot = slots.get(16);
+  const rawStatus = rawStatusSlot ? rawStatusSlot.value : null;
+  if (!rawStatus || typeof rawStatus !== 'object') {
+    details.push('raw_1click_status is null or hidden; status cross-check skipped.');
+    return { status: errors.length ? 'fail' : 'pass', sigStatus, errors, details, rawQuote, rawStatus };
+  }
+
   const qr = rawQuote.quoteRequest || {};
   const qt = rawQuote.quote || {};
   const sd = rawStatus.swapDetails || {};
@@ -1302,8 +1384,7 @@ async function checkFull(doc) {
   }
   for (const m of mismatches) errors.push(m);
   details.push(`Slot cross-check: ${compared} slot(s) compared against raw_1click_quote/raw_1click_status${missing ? `, ${missing} hidden` : ''}${mismatches.length ? `, ${mismatches.length} mismatch(es)` : ', all match'}`);
-  if (!sigCheck.usedContext && sigCheck.ok) details.push('Strict SDK payload reconstruction verified directly on slot 15.');
-  return { status: errors.length ? 'fail' : 'pass', errors, details, rawQuote, rawStatus };
+  return { status: errors.length ? 'fail' : 'pass', sigStatus, errors, details, rawQuote, rawStatus };
 }
 
 async function fetchNearRoot(anchorSeq) {
@@ -1357,7 +1438,13 @@ function makeEl(tag, className, text) {
 function renderList(container, result) {
   const head = makeEl('div', 'check-head');
   head.appendChild(makeEl('span', 'check-title', result.title));
-  head.appendChild(makeEl('span', `pill ${result.status}`, result.status === 'pass' ? 'PASS' : result.status === 'fail' ? 'FAIL' : result.status === 'na' ? 'N/A' : 'PENDING'));
+  const pillClass = result.status === 'draft' ? 'draft' : result.status;
+  const pillText = result.status === 'pass' ? 'PASS'
+    : result.status === 'fail' ? 'FAIL'
+    : result.status === 'na' ? 'N/A'
+    : result.status === 'draft' ? 'DRAFT'
+    : 'PENDING';
+  head.appendChild(makeEl('span', `pill ${pillClass}`, pillText));
   container.appendChild(head);
   const ul = makeEl('ul', 'details');
   for (const d of (result.details || [])) {
@@ -1382,18 +1469,21 @@ function renderTxLinks(doc) {
   const list = [];
   const originChain = slots.get(3) ? slots.get(3).value : null;
   const destChain = slots.get(4) ? slots.get(4).value : null;
+  const evmHash = /^0x[0-9a-fA-F]{64}$/;
+  const nearHash = /^[1-9A-HJ-NP-Za-km-z]{43,44}$/;
   for (const [idx, chain] of [[12, originChain], [13, destChain]]) {
     const slot = slots.get(idx);
     if (!slot) continue;
     for (const hash of txHashes(slot.value)) {
-      const url = explorerLink(chain, hash);
+      const url = evmHash.test(hash) ? explorerLink(chain, hash) : null;
       list.push({ label: `${slot.key} (${chain || 'chain ?'})`, hash, url });
     }
   }
   const nearSlot = slots.get(14);
   if (nearSlot) {
     for (const hash of txHashes(nearSlot.value)) {
-      list.push({ label: 'nearTxHashes (near)', hash, url: `https://nearblocks.io/txns/${encodeURIComponent(hash)}` });
+      const url = nearHash.test(hash) ? `https://nearblocks.io/txns/${encodeURIComponent(hash)}` : null;
+      list.push({ label: 'nearTxHashes (near)', hash, url });
     }
   }
   return list;
@@ -1402,35 +1492,49 @@ function renderTxLinks(doc) {
 function renderAnchor(doc) {
   const body = document.getElementById('anchorBody');
   body.textContent = '';
-  const anchor = doc.anchor || {};
-  const ledger = anchor.ledger || {};
+  const anchor = (doc.anchor && typeof doc.anchor === 'object') ? doc.anchor : {};
+  const ledger = (anchor.ledger && typeof anchor.ledger === 'object') ? anchor.ledger : {};
   const dl = makeEl('dl', 'kv');
-  const add = (k, v, html) => {
-    const dt = makeEl('dt', '', k);
-    const dd = makeEl('dd');
-    if (html) dd.innerHTML = html;
-    else dd.textContent = v === undefined || v === null ? '' : String(v);
-    dl.appendChild(dt); dl.appendChild(dd);
+  const addText = (k, v) => {
+    dl.appendChild(makeEl('dt', '', k));
+    dl.appendChild(makeEl('dd', '', v === undefined || v === null ? '' : String(v)));
   };
-  add('Shield ID', anchor.shield_id);
-  if (anchor.verify_url && /^https:\/\//.test(anchor.verify_url)) {
-    add('Verify URL', '', `<a href="${esc(anchor.verify_url)}" target="_blank" rel="noopener">${esc(anchor.verify_url)}</a>`);
+  const addNode = (k, node) => {
+    dl.appendChild(makeEl('dt', '', k));
+    const dd = makeEl('dd');
+    dd.appendChild(node);
+    dl.appendChild(dd);
+  };
+  addText('Shield ID', anchor.shield_id);
+  if (typeof anchor.verify_url === 'string' && /^https:\/\//.test(anchor.verify_url)) {
+    const link = makeEl('a', '', anchor.verify_url);
+    link.href = anchor.verify_url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    addNode('Verify URL', link);
   } else {
-    add('Verify URL', anchor.verify_url || '');
+    addText('Verify URL', anchor.verify_url || '');
   }
-  add('Anchor seq', ledger.anchor_seq);
-  add('Ledger root', ledger.root);
-  if (ledger.near_tx) {
-    add('NEAR anchor tx', '', `<a href="https://nearblocks.io/txns/${encodeURIComponent(ledger.near_tx)}" target="_blank" rel="noopener"><span class="mono">${esc(ledger.near_tx)}</span></a>`);
+  addText('Anchor seq', ledger.anchor_seq);
+  addText('Ledger root', ledger.root);
+  if (typeof ledger.near_tx === 'string' && ledger.near_tx) {
+    const link = makeEl('a', 'mono', ledger.near_tx);
+    link.href = `https://nearblocks.io/txns/${encodeURIComponent(ledger.near_tx)}`;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    addNode('NEAR anchor tx', link);
+  } else {
+    addText('NEAR anchor tx', '');
   }
-  add('Ledger leaf', `index ${ledger.index} of ${ledger.size}, kind ${ledger.leaf_kind}`);
-  add('PDR payload', anchor.pdr_b64 || '');
+  addText('Ledger leaf', `index ${ledger.index} of ${ledger.size}, kind ${ledger.leaf_kind}`);
+  addText('PDR payload', anchor.pdr_b64 || '');
 
   const chainRow = makeEl('div', 'row');
   chainRow.style.marginTop = '12px';
+  const hasLedgerForRpc = ledgerHasProof(ledger) && ledger.anchor_seq !== undefined && ledger.anchor_seq !== null && typeof ledger.root === 'string';
   const btn = makeEl('button', '', onchainState.status === 'loading' ? 'Checking NEAR RPC...' : 'Check NEAR mainnet root');
   btn.type = 'button';
-  btn.disabled = onchainState.status === 'loading';
+  btn.disabled = onchainState.status === 'loading' || !hasLedgerForRpc;
   btn.addEventListener('click', async () => {
     const seq = ledger.anchor_seq;
     if (seq === undefined || seq === null) return;
@@ -1448,16 +1552,27 @@ function renderAnchor(doc) {
   chainRow.appendChild(btn);
   body.appendChild(dl);
   body.appendChild(chainRow);
+
   const statusEl = makeEl('div', 'note');
-  if (onchainState.status === 'idle') {
-    statusEl.textContent = 'Optional: query get_root(anchor_seq) from NEAR mainnet via public RPC.';
+  if (!hasLedgerForRpc) {
+    statusEl.textContent = anchorHasPdr(anchor)
+      ? 'PDR present; anchor proof is not supplied yet (PENDING).'
+      : 'No PDR and no anchor proof (DRAFT).';
+  } else if (onchainState.status === 'idle') {
+    statusEl.textContent = anchorProofManual
+      ? 'Manually supplied anchor proof checked offline (OFFLINE-SUPPLIED). Optional: query get_root(anchor_seq) from NEAR mainnet via public RPC.'
+      : 'Offline inclusion proof supplied (OFFLINE-SUPPLIED). Query get_root(anchor_seq) on NEAR mainnet to reach VERIFIED LIVE.';
   } else if (onchainState.status === 'loading') {
     statusEl.textContent = 'Querying rpc.fastnear.com, then near.drpc.org if needed...';
   } else if (onchainState.status === 'pass') {
-    statusEl.innerHTML = `<span class="pill pass">PASS</span> NEAR mainnet get_root(${esc(ledger.anchor_seq)}) returned <span class="mono">${esc(onchainState.root)}</span> via ${esc(onchainState.url)}`;
+    const pill = makeEl('span', 'pill pass', 'PASS');
+    statusEl.appendChild(pill);
+    statusEl.appendChild(document.createTextNode(` NEAR mainnet get_root(${ledger.anchor_seq}) returned ${onchainState.root} via ${onchainState.url}`));
   } else {
+    const pill = makeEl('span', 'pill fail', 'FAIL');
+    statusEl.appendChild(pill);
     const msg = onchainState.error ? onchainState.error : `get_root(${ledger.anchor_seq}) returned ${onchainState.root}, expected ${onchainState.expected}`;
-    statusEl.innerHTML = `<span class="pill fail">FAIL</span> ${esc(msg)}`;
+    statusEl.appendChild(document.createTextNode(' ' + msg));
   }
   body.appendChild(statusEl);
 }
@@ -1515,12 +1630,78 @@ function renderSlots(doc) {
   body.appendChild(table);
 }
 
+function renderBadges(items) {
+  const box = document.getElementById('badges');
+  box.textContent = '';
+  for (const item of items) {
+    const card = makeEl('div', `badge-card ${item.kind}`);
+    card.appendChild(makeEl('div', 'badge-label', item.label));
+    card.appendChild(makeEl('div', 'badge-value', item.value));
+    box.appendChild(card);
+  }
+  box.classList.remove('hidden');
+}
+
+function anchorBadgeState(doc, pdrAnchor, onchain, manual) {
+  const anchor = doc.anchor;
+  const ledger = anchor && typeof anchor === 'object' ? anchor.ledger : null;
+  if (pdrAnchor.anchor.status === 'draft') return { value: 'DRAFT', kind: 'neutral' };
+  if (pdrAnchor.anchor.status === 'pending') return { value: 'PENDING', kind: 'pending' };
+  if (pdrAnchor.anchor.status === 'fail') return { value: 'INVALID', kind: 'bad' };
+  if (onchain.status === 'fail' && onchain.root && ledger && onchain.root !== String(ledger.root).toLowerCase()) {
+    return { value: 'INVALID', kind: 'bad' };
+  }
+  if (!manual && onchain.status === 'pass' && ledger && onchain.root === String(ledger.root).toLowerCase()) {
+    return { value: 'VERIFIED LIVE', kind: 'good' };
+  }
+  return { value: 'OFFLINE-SUPPLIED', kind: 'neutral' };
+}
+
+function renderChain(doc) {
+  const body = document.getElementById('chainBody');
+  body.textContent = '';
+  const card = document.getElementById('chainCard');
+  card.classList.remove('hidden');
+  const node = (text, extra) => makeEl('span', 'chain-node' + (extra ? ' ' + extra : ''), text);
+  const arrow = () => makeEl('span', 'chain-arrow', '→');
+  const root = (doc.merkle && doc.merkle.root) || '(no root)';
+  const anchor = doc.anchor && typeof doc.anchor === 'object' ? doc.anchor : null;
+  const ledger = anchor && anchor.ledger && typeof anchor.ledger === 'object' ? anchor.ledger : null;
+  body.appendChild(node(`receipt root ${root}`, 'mono'));
+  body.appendChild(arrow());
+  if (!ledger || !ledgerHasProof(ledger)) {
+    const text = anchor && anchorHasPdr(anchor)
+      ? 'PDR present, anchor proof pending (PENDING)'
+      : 'no PDR, no anchor proof (DRAFT)';
+    body.appendChild(node(text));
+    return;
+  }
+  body.appendChild(node(`log leaf ${ledger.index} (size ${ledger.size})`));
+  body.appendChild(arrow());
+  body.appendChild(node(`log root ${ledger.root}`, 'mono'));
+  body.appendChild(arrow());
+  body.appendChild(node(`anchor_seq ${ledger.anchor_seq}`));
+  body.appendChild(arrow());
+  let gr;
+  if (onchainState.status === 'pass') {
+    gr = `get_root(${ledger.anchor_seq}) = ${onchainState.root} (PASS)`;
+  } else if (onchainState.status === 'loading') {
+    gr = `get_root(${ledger.anchor_seq}) (checking...)`;
+  } else if (onchainState.status === 'fail' && onchainState.root) {
+    gr = `get_root(${ledger.anchor_seq}) = ${onchainState.root} (MISMATCH)`;
+  } else if (onchainState.status === 'fail') {
+    gr = `get_root(${ledger.anchor_seq}) (RPC error: ${onchainState.error || 'failed'})`;
+  } else {
+    gr = `get_root(${ledger.anchor_seq}) (not checked)`;
+  }
+  body.appendChild(node(gr, 'mono'));
+}
+
 async function render() {
   if (!currentDoc) return;
   const seq = ++renderSeq;
   const doc = currentDoc;
   const isFull = doc.schema === 'aot-cr1-full';
-  const verdictEl = document.getElementById('verdict');
   const checksBody = document.getElementById('checksBody');
   const checksCard = document.getElementById('checks');
   const anchorCard = document.getElementById('anchorCard');
@@ -1533,17 +1714,26 @@ async function render() {
   const full = await checkFull(doc);
   if (seq !== renderSeq) return;
 
-  const coreStatuses = [merkle.status, pdrAnchor.pdr.status, pdrAnchor.anchor.status, full.status === 'na' ? 'pass' : full.status];
-  let invalid = coreStatuses.some(s => s === 'fail');
-  if (onchainState.status === 'fail') invalid = true;
-  const valid = !invalid;
+  const merkleBadge = merkle.status === 'pass'
+    ? { value: 'VALID', kind: 'good' }
+    : { value: 'INVALID', kind: 'bad' };
+  const pdrBadge = pdrAnchor.pdr.status === 'pass'
+    ? { value: 'VALID', kind: 'good' }
+    : pdrAnchor.pdr.status === 'fail'
+      ? { value: 'INVALID', kind: 'bad' }
+      : { value: 'none (draft)', kind: 'neutral' };
+  let sigBadge;
+  if (full.sigStatus === 'valid') sigBadge = { value: 'VALID', kind: 'good' };
+  else if (full.sigStatus === 'invalid') sigBadge = { value: 'INVALID', kind: 'bad' };
+  else sigBadge = { value: 'NOT CHECKED (slot 15 hidden)', kind: 'neutral' };
+  const anchorBadge = anchorBadgeState(doc, pdrAnchor, onchainState, anchorProofManual);
 
-  verdictEl.className = 'verdict ' + (valid ? 'valid' : 'invalid');
-  verdictEl.innerHTML = `<span class="badge">${valid ? 'VERIFIED' : 'INVALID'}</span><span>${esc(
-    valid
-      ? (tampered ? 'Tampered copy is still valid?' : (isFull ? 'Selective view checks and full audit checks passed' : 'Merkle, notary signature and anchor inclusion passed'))
-      : 'At least one verification check failed'
-  )}</span>`;
+  renderBadges([
+    Object.assign({ label: 'MERKLE' }, merkleBadge),
+    Object.assign({ label: 'PDR' }, pdrBadge),
+    Object.assign({ label: '1CLICK SIG' }, sigBadge),
+    Object.assign({ label: 'ANCHOR' }, anchorBadge),
+  ]);
 
   checksBody.textContent = '';
   const checkDefs = [
@@ -1561,7 +1751,9 @@ async function render() {
   checksCard.classList.remove('hidden');
   anchorCard.classList.remove('hidden');
   slotsCard.classList.remove('hidden');
+  document.getElementById('proofCard').classList.remove('hidden');
   renderAnchor(doc);
+  renderChain(doc);
   renderSlots(doc);
 
   const txLinks = renderTxLinks(doc);
@@ -1575,7 +1767,9 @@ async function render() {
       li.appendChild(makeEl('span', 'muted', t.label + ': '));
       if (t.url) {
         const a = makeEl('a', 'mono', t.hash);
-        a.href = t.url; a.target = '_blank'; a.rel = 'noopener';
+        a.href = t.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
         li.appendChild(a);
       } else {
         li.appendChild(makeEl('span', 'mono', t.hash));
@@ -1616,6 +1810,15 @@ function loadDoc(doc, name) {
   tampered = false;
   loadedName = name;
   onchainState = { status: 'idle' };
+  anchorProofManual = false;
+  const loadError = document.getElementById('loadError');
+  loadError.classList.add('hidden');
+  loadError.textContent = '';
+  document.getElementById('anchorProofInput').value = '';
+  document.getElementById('anchorProofFile').value = '';
+  const proofMsg = document.getElementById('anchorProofMsg');
+  proofMsg.textContent = '';
+  proofMsg.className = 'proof-msg';
   document.getElementById('loader').classList.add('hidden');
   document.getElementById('controls').classList.remove('hidden');
   render();
@@ -1628,12 +1831,84 @@ function parseAndLoad(text, name) {
     if (!doc.schema || !doc.merkle) throw new Error('missing schema or merkle');
     loadDoc(doc, name);
   } catch (e) {
-    const verdictEl = document.getElementById('verdict');
-    verdictEl.className = 'verdict invalid';
-    verdictEl.innerHTML = `<span class="badge">CANNOT LOAD</span><span>${esc(name + ': ' + e.message)}</span>`;
-    verdictEl.classList.remove('hidden');
+    const loadError = document.getElementById('loadError');
+    loadError.textContent = '';
+    loadError.className = 'verdict invalid';
+    loadError.appendChild(makeEl('span', 'badge', 'CANNOT LOAD'));
+    loadError.appendChild(makeEl('span', '', name + ': ' + e.message));
+    loadError.classList.remove('hidden');
   }
 }
+
+function applyPastedAnchorProof() {
+  const input = document.getElementById('anchorProofInput');
+  const msg = document.getElementById('anchorProofMsg');
+  msg.className = 'proof-msg';
+  msg.textContent = '';
+  if (!originalDoc) {
+    msg.className = 'proof-msg bad';
+    msg.textContent = 'Load a receipt first.';
+    return;
+  }
+  const text = input.value.trim();
+  if (!text) {
+    msg.className = 'proof-msg bad';
+    msg.textContent = 'Paste anchor_proof JSON first.';
+    return;
+  }
+  let obj;
+  try {
+    obj = JSON.parse(text);
+  } catch (e) {
+    msg.className = 'proof-msg bad';
+    msg.textContent = 'Invalid JSON: ' + e.message;
+    return;
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    msg.className = 'proof-msg bad';
+    msg.textContent = 'Anchor proof must be a JSON object.';
+    return;
+  }
+  const base = structuredClone(originalDoc);
+  if (typeof obj.pdr_b64 === 'string' || (obj.ledger && typeof obj.ledger === 'object')) {
+    base.anchor = obj;
+  } else {
+    if (!base.anchor || typeof base.anchor !== 'object') {
+      base.anchor = { shield_id: null, verify_url: null, pdr_b64: null, ledger: {} };
+    }
+    if (!base.anchor.ledger || typeof base.anchor.ledger !== 'object') {
+      base.anchor.ledger = {};
+    }
+    const ledger = base.anchor.ledger;
+    const proofLeaf = typeof obj.leaf_data_hex === 'string' ? obj.leaf_data_hex
+      : (typeof obj.leaf_data === 'string' ? obj.leaf_data : null);
+    if (typeof ledger.leaf_data_hex !== 'string' && !proofLeaf) {
+      msg.className = 'proof-msg bad';
+      msg.textContent = 'anchor_proof has no leaf_data; load a view/full that includes anchor.ledger.leaf_data_hex first.';
+      return;
+    }
+    if (proofLeaf) ledger.leaf_data_hex = proofLeaf;
+    for (const field of ['leaf_kind', 'index', 'size', 'path', 'root', 'anchor_seq', 'near_tx']) {
+      if (obj[field] !== undefined) ledger[field] = obj[field];
+    }
+  }
+  originalDoc = base;
+  currentDoc = structuredClone(base);
+  tampered = false;
+  anchorProofManual = true;
+  onchainState = { status: 'idle' };
+  msg.className = 'proof-msg';
+  msg.textContent = 'Applied anchor proof (offline inclusion is checked below). It is shown as OFFLINE-SUPPLIED.';
+  render();
+}
+
+document.getElementById('applyAnchorProof').addEventListener('click', applyPastedAnchorProof);
+document.getElementById('anchorProofFile').addEventListener('change', async (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  document.getElementById('anchorProofInput').value = await file.text();
+  applyPastedAnchorProof();
+});
 
 document.getElementById('file').addEventListener('change', async (ev) => {
   const file = ev.target.files && ev.target.files[0];
@@ -1668,11 +1943,16 @@ document.getElementById('tamper').addEventListener('click', () => {
 
 document.getElementById('clear').addEventListener('click', () => {
   originalDoc = null; currentDoc = null; tampered = false;
+  anchorProofManual = false;
+  onchainState = { status: 'idle' };
   document.getElementById('loader').classList.remove('hidden');
-  for (const id of ['verdict', 'checks', 'anchorCard', 'slotsCard', 'txCard', 'controls']) {
+  for (const id of ['badges', 'checks', 'anchorCard', 'slotsCard', 'txCard', 'controls', 'proofCard', 'chainCard', 'loadError']) {
     document.getElementById(id).classList.add('hidden');
   }
   document.getElementById('file').value = '';
+  document.getElementById('anchorProofInput').value = '';
+  document.getElementById('anchorProofFile').value = '';
+  document.getElementById('anchorProofMsg').textContent = '';
 });
 
 
