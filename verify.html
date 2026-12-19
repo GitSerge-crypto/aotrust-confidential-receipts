@@ -924,17 +924,23 @@ function b58decode(str) {
 function canon(value) {
   if (value === null) return 'null';
   const t = typeof value;
-  if (t === 'number') return JSON.stringify(value);
   if (t === 'boolean') return value ? 'true' : 'false';
+  if (t === 'number') {
+    if (!Number.isFinite(value) || !Number.isInteger(value) || !Number.isSafeInteger(value)) {
+      throw new Error(`canon: floats, non-finite and integers above 2^53-1 are not allowed (got ${value})`);
+    }
+    return String(value);
+  }
   if (t === 'string') return JSON.stringify(value);
   if (Array.isArray(value)) {
-    return '[' + value.map(v => v === undefined ? 'null' : canon(v)).join(',') + ']';
+    return '[' + value.map(v => (v === undefined ? 'null' : canon(v))).join(',') + ']';
   }
   if (t === 'object') {
-    const keys = Object.keys(value).filter(k => value[k] !== undefined).sort();
+    const keys = Object.keys(value).filter(k => value[k] !== undefined);
+    keys.sort();
     return '{' + keys.map(k => JSON.stringify(k) + ':' + canon(value[k])).join(',') + '}';
   }
-  return 'null';
+  throw new Error(`canon: unsupported value type (${t})`);
 }
 
 async function leafHash(idx, key, value, salt) {
@@ -1071,7 +1077,7 @@ function buildSignedRequestSubset(qr) {
     if (qr[k] !== undefined && qr[k] !== null) rq[k] = qr[k];
   }
   for (const k of ['quoteWaitingTimeMs', 'referral', 'virtualChainRecipient', 'virtualChainRefundRecipient', 'customRecipientMsg']) {
-    if (qr[k]) rq[k] = qr[k];
+    if (qr[k] !== undefined && qr[k] !== null) rq[k] = qr[k];
   }
   return rq;
 }
@@ -1087,7 +1093,7 @@ function buildSignedQuoteSubset(qt, dry) {
   }
   if (!dry) {
     for (const k of extra) {
-      if (qt[k]) out[k] = qt[k];
+      if (qt[k] !== undefined && qt[k] !== null) out[k] = qt[k];
     }
   }
   return out;
@@ -1198,6 +1204,10 @@ async function checkMerkle(doc, isFull) {
           errors.push(`slot ${slot && slot.index}: missing key/salt`);
           continue;
         }
+        if (!/^[0-9a-f]{32}$/.test(slot.salt)) {
+          errors.push(`slot ${slot.index}: salt must be 32 lowercase hex`);
+          continue;
+        }
         const leaf = await leafHash(slot.index, slot.key, slot.value, slot.salt);
         computedLeaves.push(leaf);
         if (slot.leaf && slot.leaf !== leaf) errors.push(`slot ${slot.index}: recomputed leaf does not match slot.leaf`);
@@ -1219,6 +1229,10 @@ async function checkMerkle(doc, isFull) {
       let verified = 0;
       for (const item of revealed) {
         if (!item || !Number.isInteger(item.index)) { errors.push('revealed entry has invalid index'); continue; }
+        if (typeof item.salt !== 'string' || !/^[0-9a-f]{32}$/.test(item.salt)) {
+          errors.push(`slot ${item.index}: salt must be 32 lowercase hex`);
+          continue;
+        }
         const ml = byIndex.get(item.index);
         if (!ml) { errors.push(`slot ${item.index}: missing from merkle.leaves`); continue; }
         if (ml.key !== item.key) errors.push(`slot ${item.index}: key differs from merkle.leaves`);
@@ -1518,11 +1532,15 @@ function renderAnchor(doc) {
   addText('Anchor seq', ledger.anchor_seq);
   addText('Ledger root', ledger.root);
   if (typeof ledger.near_tx === 'string' && ledger.near_tx) {
-    const link = makeEl('a', 'mono', ledger.near_tx);
-    link.href = `https://nearblocks.io/txns/${encodeURIComponent(ledger.near_tx)}`;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    addNode('NEAR anchor tx', link);
+    if (/^[1-9A-HJ-NP-Za-km-z]{43,44}$/.test(ledger.near_tx)) {
+      const link = makeEl('a', 'mono', ledger.near_tx);
+      link.href = `https://nearblocks.io/txns/${encodeURIComponent(ledger.near_tx)}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      addNode('NEAR anchor tx', link);
+    } else {
+      addText('NEAR anchor tx', ledger.near_tx);
+    }
   } else {
     addText('NEAR anchor tx', '');
   }
