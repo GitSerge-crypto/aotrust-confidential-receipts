@@ -42,7 +42,7 @@
     padding: 16px 18px;
     margin-bottom: 16px;
   }
-  .hidden { display: none; }
+  .hidden { display: none !important; }
   .drop {
     border: 1.5px dashed #b9c2cf;
     border-radius: 10px;
@@ -163,7 +163,7 @@
   <div id="proofCard" class="card hidden">
     <h2 style="font-size:16px;margin:0 0 10px">Anchor proof</h2>
     <p class="note" style="margin-top:0">Paste an <code>anchor_proof</code> JSON (or choose a file) to check inclusion offline. A manually supplied proof is shown as OFFLINE-SUPPLIED, never VERIFIED LIVE.</p>
-    <textarea id="anchorProofInput" class="anchor-proof" spellcheck="false" placeholder="{ &quot;root&quot;: &quot;...&quot;, &quot;index&quot;: 298, &quot;size&quot;: 299, &quot;path&quot;: [ ... ], &quot;anchor_seq&quot;: 124 }"></textarea>
+    <textarea id="anchorProofInput" class="anchor-proof" spellcheck="false" placeholder="{ &quot;root&quot;: &quot;...&quot;, &quot;index&quot;: 299, &quot;size&quot;: 300, &quot;path&quot;: [ ... ], &quot;anchor_seq&quot;: 125 }"></textarea>
     <div class="row" style="margin-top:10px">
       <input id="anchorProofFile" type="file" accept="application/json,.json">
       <button id="applyAnchorProof" type="button">Apply anchor proof</button>
