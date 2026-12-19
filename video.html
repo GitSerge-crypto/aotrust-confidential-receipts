@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AOTrust Confidential Receipts: 57-second demo</title>
+<title>AOTrust Confidential Receipts: 75-second demo</title>
 <link rel="icon" href="./favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -50,24 +50,25 @@
 <body>
 <main>
   <div class="back"><a href="./index.html">← Back to overview</a></div>
-  <h1>AOTrust Confidential Receipts: 57-second demo</h1>
+  <h1>AOTrust Confidential Receipts: 75-second demo</h1>
   <p class="tagline">Selective disclosure and non-equivocation for a private NEAR Intents payment.</p>
 
   <div class="card">
-    <video controls preload="metadata" playsinline width="100%" src="video/aotrust_confidential_receipts_video_2026-12-18.mp4"></video>
-    <p class="caption">57-second demo, 1920x1080.</p>
+    <video controls preload="metadata" playsinline width="100%" src="video/aotrust_confidential_receipts_v2_2026-12-19.mp4"></video>
+    <p class="caption">75-second demo, 1920x1080.</p>
   </div>
 
   <div class="card">
     <h2>What the video shows</h2>
     <p>
-      A real private swap through NEAR Intents (1Click) with <code>confidentiality: basic</code>. Its 17 fields are
-      committed into a salted Merkle tree and the root is anchored in the NEAR mainnet transparency log.
+      The video builds a receipt in the browser: the builder takes a 1Click quote, hashes 17 fields into a salted
+      Merkle tree, and you pick which fields to reveal. A locally built receipt is a draft: no notary, no anchor.
     </p>
     <p>
-      The owner reveals a selective view and the verifier reports VERIFIED; changing one character in a revealed
-      field turns the result INVALID. The full audit view then runs the strict 1Click quote signature check directly
-      on slot 15 and links the execution transactions.
+      Then it verifies the anchored example (shield bc863884, anchor 125): a selective view proves five fields, and
+      the verifier asks NEAR mainnet for the anchored root (get_root(125)) and confirms the match. On dispute, the
+      full audit view checks 1Click's quote signature on slot 15 and shows the swap transactions on Base and BSC.
+      Change one character and it turns INVALID.
     </p>
   </div>
 
