@@ -126,6 +126,41 @@ def verify_ledger_inclusion(leaf_data: bytes, index: int, size: int,
     return sn == 0 and cur == root
 
 
+def verify_anchor_chain(anchor_proof: dict[str, Any], pdr_verify: dict[str, Any],
+                        receipt_root: str) -> bool:
+    try:
+        leaf_data_hex = pdr_verify.get("leaf_data")
+        if not isinstance(leaf_data_hex, str):
+            return False
+        leaf_data = bytes.fromhex(leaf_data_hex)
+        if len(leaf_data) < 105:
+            return False
+        if leaf_data[73:105].hex() != receipt_root.lower():
+            return False
+        if anchor_proof.get("root") != pdr_verify.get("anchor_root"):
+            return False
+        if anchor_proof.get("index") != pdr_verify.get("anchor_index"):
+            return False
+        if anchor_proof.get("size") != pdr_verify.get("anchor_size"):
+            return False
+        if anchor_proof.get("anchor_seq") != pdr_verify.get("anchor_seq"):
+            return False
+        if anchor_proof.get("near_tx") != pdr_verify.get("anchor_tx"):
+            return False
+        if anchor_proof.get("leaf_kind") != pdr_verify.get("leaf_kind"):
+            return False
+        lineage_seq = ((pdr_verify.get("lineage") or {}).get("this_record") or {}).get("seq")
+        if anchor_proof.get("seq") != lineage_seq:
+            return False
+        path = [bytes.fromhex(h) for h in anchor_proof.get("path") or []]
+        root = bytes.fromhex(anchor_proof["root"])
+        index = int(anchor_proof["index"])
+        size = int(anchor_proof["size"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return verify_ledger_inclusion(leaf_data, index, size, path, root)
+
+
 def _signed_request_subset(quote_request: dict[str, Any]) -> dict[str, Any]:
     rq: dict[str, Any] = {}
     always = [
@@ -334,7 +369,7 @@ def build_full(receipt: dict[str, Any], anchor: dict[str, Any],
 
 
 def cmd_build(args: argparse.Namespace) -> int:
-    status = _load_json(args.status)
+    status = _load_json(args.status) if args.status else None
     quote = _load_json(args.quote) if args.quote else None
     salts = None
     created_at = args.created_at
@@ -348,7 +383,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                     created_at = slot.get("value")
                     break
     reused = False
-    if salts is None and args.quote is None and args.created_at is None:
+    if salts is None and args.quote is None and args.status and args.created_at is None:
         sibling = Path(args.status).resolve().parent / "receipt.aot.json"
         if sibling.exists() and sibling.resolve() != Path(args.out).resolve():
             try:
@@ -431,7 +466,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_build = sub.add_parser("build", help="build receipt.aot.json from status/quote")
-    p_build.add_argument("--status", required=True)
+    p_build.add_argument("--status")
     p_build.add_argument("--quote")
     p_build.add_argument("--out", required=True)
     p_build.add_argument("--created-at")
@@ -461,6 +496,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.cmd == "build" and not args.status and not args.quote:
+        parser.error("build requires --status and/or --quote")
     return args.func(args)
 
 

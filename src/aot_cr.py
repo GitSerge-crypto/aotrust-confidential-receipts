@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 from datetime import datetime, timezone
 from typing import Any
@@ -31,6 +32,8 @@ SLOT_KEYS = [
     "raw_1click_status",
 ]
 SLOT_COUNT = len(SLOT_KEYS)
+MAX_SAFE_INT = 9007199254740991
+_SALT_RE = re.compile(r"[0-9a-f]{32}")
 
 _CHAIN_ALIASES = {
     "bnb": "bsc",
@@ -56,8 +59,37 @@ _CHAIN_ALIASES = {
 }
 
 
+def _validate_canon(v: Any) -> None:
+    if v is None or isinstance(v, (bool, str)):
+        return
+    if isinstance(v, int):
+        if abs(v) > MAX_SAFE_INT:
+            raise ValueError(f"integer outside JSON safe range: {v}")
+        return
+    if isinstance(v, float):
+        raise ValueError(f"floats are not allowed in canonical JSON: {v!r}")
+    if isinstance(v, list):
+        for item in v:
+            _validate_canon(item)
+        return
+    if isinstance(v, dict):
+        for key, value in v.items():
+            if not isinstance(key, str):
+                raise ValueError("object keys must be strings")
+            _validate_canon(value)
+        return
+    raise ValueError(f"unsupported value type in canonical JSON: {type(v).__name__}")
+
+
 def canon(v: Any) -> str:
+    _validate_canon(v)
     return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def validate_salt(salt: Any) -> str:
+    if not isinstance(salt, str) or not _SALT_RE.fullmatch(salt):
+        raise ValueError("salt must be 32 lowercase hex characters (16 bytes)")
+    return salt
 
 
 def sha256_hex(data: bytes | str) -> str:
@@ -67,6 +99,7 @@ def sha256_hex(data: bytes | str) -> str:
 
 
 def leaf_hash(idx: int, key: str, value: Any, salt: str) -> str:
+    validate_salt(salt)
     payload = f"AOT-CR1:leaf:{idx}:{key}:{canon(value)}:{salt}"
     return sha256_hex(payload)
 

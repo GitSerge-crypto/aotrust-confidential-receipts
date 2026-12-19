@@ -1,0 +1,99 @@
+[
+  {
+    "value": "Привет, мир",
+    "canon": "\"Привет, мир\""
+  },
+  {
+    "value": "AOT-CR1 🔐",
+    "canon": "\"AOT-CR1 🔐\""
+  },
+  {
+    "value": {
+      "z": 1,
+      "a": {
+        "y": null,
+        "b": [
+          true,
+          false
+        ]
+      },
+      "m": {}
+    },
+    "canon": "{\"a\":{\"b\":[true,false],\"y\":null},\"m\":{},\"z\":1}"
+  },
+  {
+    "value": null,
+    "canon": "null"
+  },
+  {
+    "value": {},
+    "canon": "{}"
+  },
+  {
+    "value": [],
+    "canon": "[]"
+  },
+  {
+    "value": [
+      1,
+      [
+        2,
+        [
+          3,
+          []
+        ]
+      ]
+    ],
+    "canon": "[1,[2,[3,[]]]]"
+  },
+  {
+    "value": "line1\nline2\t\"quoted\" \\ backslash",
+    "canon": "\"line1\\nline2\\t\\\"quoted\\\" \\\\ backslash\""
+  },
+  {
+    "value": 0,
+    "canon": "0"
+  },
+  {
+    "value": 42,
+    "canon": "42"
+  },
+  {
+    "value": -17,
+    "canon": "-17"
+  },
+  {
+    "value": 9007199254740991,
+    "canon": "9007199254740991"
+  },
+  {
+    "value": true,
+    "canon": "true"
+  },
+  {
+    "value": false,
+    "canon": "false"
+  },
+  {
+    "value": "9007199254740993",
+    "canon": "\"9007199254740993\""
+  },
+  {
+    "value": {
+      "b": "кириллица",
+      "a": [
+        "😀",
+        {
+          "d": [],
+          "c": {}
+        },
+        null
+      ]
+    },
+    "canon": "{\"a\":[\"😀\",{\"c\":{},\"d\":[]},null],\"b\":\"кириллица\"}"
+  },
+  {
+    "value": "",
+    "canon": "\"\""
+  }
+]
