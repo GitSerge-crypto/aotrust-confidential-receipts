@@ -1,25 +1,7 @@
 import fs from 'node:fs';
+import AOTCR from '../aot_cr.js';
 
-export function canon(value) {
-  if (value === null) return 'null';
-  const t = typeof value;
-  if (t === 'boolean') return value ? 'true' : 'false';
-  if (t === 'number') {
-    if (!Number.isInteger(value) || !Number.isSafeInteger(value)) {
-      throw new Error(`invalid canonical number: ${value}`);
-    }
-    return String(value);
-  }
-  if (t === 'string') return JSON.stringify(value);
-  if (Array.isArray(value)) {
-    return '[' + value.map(v => (v === undefined ? 'null' : canon(v))).join(',') + ']';
-  }
-  if (t === 'object') {
-    const keys = Object.keys(value).filter(k => value[k] !== undefined).sort();
-    return '{' + keys.map(k => JSON.stringify(k) + ':' + canon(value[k])).join(',') + '}';
-  }
-  throw new Error(`unsupported value type in canonical JSON: ${t}`);
-}
+const { canon } = AOTCR;
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AOTrust Receipt Builder</title>
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #f7f8fa; --card: #fff; --ink: #1d2430; --muted: #5e6a7a;
+    --line: #dfe4ea; --accent: #2457c5; --warn-bg: #fff6e0; --warn: #8a5a00;
+    --ok: #16794a; --bad: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 40px 20px 72px; }
+  .back { margin: 0 0 18px; }
+  .back a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  .back a:hover { text-decoration: underline; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .tagline { color: var(--muted); font-size: 17px; margin: 0 0 22px; }
+  p { margin: 0 0 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 20px 22px; margin: 0 0 16px;
+  }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  h3 { font-size: 15px; margin: 14px 0 6px; }
+  .note { color: var(--muted); font-size: 13.5px; }
+  .warning {
+    background: var(--warn-bg); color: var(--warn); border: 1px solid #efd08a;
+    border-radius: 10px; padding: 12px 14px; margin: 0 0 16px; font-weight: 600;
+  }
+  .warning.hidden { display: none; }
+  .error { color: var(--bad); font-size: 13.5px; min-height: 20px; margin-top: 8px; }
+  .ok { color: var(--ok); }
+  textarea {
+    width: 100%; min-height: 110px; resize: vertical;
+    font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: #fbfcfe;
+    color: var(--ink);
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  button, a.button {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 8px; padding: 8px 13px; font: inherit; cursor: pointer;
+    text-decoration: none; display: inline-block;
+  }
+  button:hover, a.button:hover { background: #f1f4f8; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #1b47a8; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  input[type=file] { font: inherit; font-size: 13.5px; }
+  .slot-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 6px 14px; margin-top: 10px;
+  }
+  .slot-check { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; }
+  .slot-check code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .root-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px; word-break: break-all; background: #f1f4f8;
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0;
+  }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .steps { margin: 10px 0 0; padding-left: 18px; }
+  .steps li { margin: 4px 0; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="back"><a href="./index.html">← Back to overview</a></div>
+  <h1>AOTrust Receipt Builder</h1>
+  <p class="tagline">Build an AOT-CR1 receipt, selective view and full audit view in your browser from a NEAR Intents (1Click) quote.</p>
+
+  <div class="warning">This is a local DRAFT: no PDR, no anchor. verify.html shows ANCHOR: DRAFT</div>
+
+  <div class="card">
+    <h2>1. Quote JSON</h2>
+    <p class="note">Paste the original <code>/v0/quote</code> response (top-level <code>quoteRequest</code>, <code>quote</code>, <code>timestamp</code>, <code>signature</code>), or choose a JSON file. If you paste a <code>/v0/status</code> response, the embedded <code>quoteResponse</code> is used with a warning.</p>
+    <textarea id="quoteInput" spellcheck="false" placeholder="{\n  &quot;quoteRequest&quot;: { ... },\n  &quot;quote&quot;: { ... },\n  &quot;timestamp&quot;: &quot;...&quot;,\n  &quot;signature&quot;: &quot;ed25519:...&quot;\n}"></textarea>
+    <div class="row">
+      <input id="quoteFile" type="file" accept="application/json,.json">
+      <button id="loadSample" type="button">Load sample quote</button>
+      <button id="clearBtn" type="button">Clear</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Status JSON (optional)</h2>
+    <p class="note">Paste <code>/v0/status</code> to fill <code>status</code>, transaction hashes and <code>raw_1click_status</code> (slot 16). Without it, slot 16 is <code>null</code> and <code>full.json</code> download is disabled.</p>
+    <textarea id="statusInput" spellcheck="false" placeholder="{ &quot;status&quot;: &quot;SUCCESS&quot;, &quot;swapDetails&quot;: { ... } }"></textarea>
+    <div class="row">
+      <input id="statusFile" type="file" accept="application/json,.json">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Selective view fields</h2>
+    <p class="note">Choose which slots are revealed in <code>view.json</code>. <code>full.json</code> always includes all 17 slots.</p>
+    <div class="row">
+      <button id="minimalBtn" type="button">Minimal (0, 1)</button>
+      <button id="allBtn" type="button">All (0..16)</button>
+      <span id="selectedCount" class="note"></span>
+    </div>
+    <div id="slotChecks" class="slot-grid"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="buildBtn" class="primary" type="button">Build receipt</button>
+      <span id="buildMsg" class="note"></span>
+    </div>
+    <div id="inputWarning" class="warning hidden" style="margin-top:12px"></div>
+    <div id="buildError" class="error"></div>
+  </div>
+
+  <div class="card">
+    <h2>Receipt root</h2>
+    <div id="rootOut" class="root-box">--</div>
+    <p class="note" id="statusNote">No receipt built yet.</p>
+
+    <h3>Next steps</h3>
+    <ol class="steps">
+      <li>Notarize the root with AOTrust (<code>POST /notarize</code>, x402, $0.01 on Base) to get <code>shield_id</code> + PDR.</li>
+      <li>Wait for the hourly anchor (<code>anchor_proof</code>).</li>
+      <li>Add anchor and open <a href="./verify.html">verify.html</a>.</li>
+    </ol>
+
+    <div class="row" style="margin-top:16px">
+      <button id="downloadReceipt" type="button" disabled>Download receipt.aot.json</button>
+      <button id="downloadView" type="button" disabled>Download view.json</button>
+      <button id="downloadFull" type="button" disabled>Download full.json</button>
+    </div>
+  </div>
+
+  <script type="application/json" id="sampleQuote">{
+ "quote": {
+  "amountIn": "2000000",
+  "amountInFormatted": "2.0",
+  "amountInUsd": "1.999178000000",
+  "minAmountIn": "2000000",
+  "amountOut": "1989393051204959400",
+  "amountOutFormatted": "1.9893930512049594",
+  "amountOutUsd": "1.988575410661",
+  "minAmountOut": "1969499120692909806",
+  "timeEstimate": 40,
+  "refundFee": "2400",
+  "withdrawFee": "10004111692170213",
+  "deadline": "2026-12-20T20:27:09.000Z",
+  "timeWhenInactive": "2026-12-20T20:27:09.000Z",
+  "depositAddress": "0x34bd4a4A96E61E698423E560f95f1326c0BC1129"
+ },
+ "quoteRequest": {
+  "dry": false,
+  "depositMode": "SIMPLE",
+  "swapType": "EXACT_INPUT",
+  "slippageTolerance": 100,
+  "originAsset": "nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near",
+  "depositType": "ORIGIN_CHAIN",
+  "destinationAsset": "nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near",
+  "amount": "2000000",
+  "refundTo": "0x9727Db8c3A2157666c91A3C5ec58c182791f8a9D",
+  "refundType": "ORIGIN_CHAIN",
+  "recipient": "0x9727Db8c3A2157666c91A3C5ec58c182791f8a9D",
+  "recipientType": "DESTINATION_CHAIN",
+  "deadline": "2026-12-17T20:27:09.000Z",
+  "confidentiality": "basic",
+  "quoteWaitingTimeMs": 5000,
+  "insured": false,
+  "appFees": []
+ },
+ "signature": "ed25519:5zFM6yTCReib5oiRmyGo7BcU5aub5jRwR8wtPLMYzedj4cSQCe38b7M65GF7CvR2C1Rws29CPT4tjcAUU9b1wbzY",
+ "timestamp": "2026-12-17T19:57:09.919Z",
+ "correlationId": "a5a0a62c-5c95-4d69-aa32-a8e0220e2c05"
+}</script>
+  <script type="application/json" id="sampleStatus">{
+ "status": "SUCCESS",
+ "updatedAt": "2026-12-17T19:59:04.000Z",
+ "correlationId": "47b96895-31e3-4ac1-82f5-641957090bf8",
+ "swapDetails": {
+  "depositedAmount": "2000000",
+  "depositedAmountUsd": "1.999194000000",
+  "depositedAmountFormatted": "2.0",
+  "intentHashes": [
+   "CsxCqH7dvF7ixeiyE2VkzuJiSEt5Cz92sb4u5wKK5mUC",
+   "8SXm1iiwto1R7EmoSbs4qpMDwThbk89bsxAqYoqSoC9V"
+  ],
+  "nearTxHashes": [
+   "iruqPJPZiZj8oCrBZeWCgL9TvkSuY4GCQat7drHdazd",
+   "469Sf5PVrXDNAJhWTQXwdh56taoBzqfBDdhmhXtzZ8wW",
+   "AWsUyYffN1qwiDdvh5HbMtvuAdGGNSztxXvQvJi2qCiz",
+   "5bvPhidx1fbrBsLWecYU55xHP5C4DUBm7r5YyXD3Y4qf"
+  ],
+  "amountIn": "2000000",
+  "amountInFormatted": "2.0",
+  "amountInUsd": "1.999194000000",
+  "amountOut": "1989391968974989583",
+  "amountOutFormatted": "1.989391968974989583",
+  "amountOutUsd": "1.988590244011",
+  "slippage": 0,
+  "refundedAmount": "0",
+  "refundedAmountFormatted": "0",
+  "refundedAmountUsd": "0",
+  "refundReason": null,
+  "refundFee": "2400",
+  "withdrawFee": "10004111692170213",
+  "originChainTxHashes": [
+   {
+    "hash": "0xf4ededb8b4af5b08789e286284ff2e33dea380ecc365e8d8548ee8918cf591d0",
+    "explorerUrl": ""
+   }
+  ],
+  "destinationChainTxHashes": [
+   {
+    "hash": "0x7588a1d7da12637565d01845cea9416a6f9c78bb8bd028705e39fc209fe7938e",
+    "explorerUrl": ""
+   }
+  ]
+ },
+ "quoteResponse": {
+  "timestamp": "2026-12-17T19:57:09.919Z",
+  "signature": "ed25519:5zFM6yTCReib5oiRmyGo7BcU5aub5jRwR8wtPLMYzedj4cSQCe38b7M65GF7CvR2C1Rws29CPT4tjcAUU9b1wbzY",
+  "quoteRequest": {
+   "dry": false,
+   "swapType": "EXACT_INPUT",
+   "depositMode": "SIMPLE",
+   "slippageTolerance": 100,
+   "originAsset": "nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near",
+   "depositType": "ORIGIN_CHAIN",
+   "destinationAsset": "nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near",
+   "amount": "2000000",
+   "refundTo": "0x9727Db8c3A2157666c91A3C5ec58c182791f8a9D",
+   "refundType": "ORIGIN_CHAIN",
+   "recipient": "0x9727Db8c3A2157666c91A3C5ec58c182791f8a9D",
+   "recipientType": "DESTINATION_CHAIN",
+   "deadline": "2026-12-17T20:27:09.000Z",
+   "appFees": [],
+   "virtualChainRecipient": null,
+   "virtualChainRefundRecipient": null,
+   "referral": null,
+   "confidentiality": "basic"
+  },
+  "quote": {
+   "amountIn": "2000000",
+   "amountInFormatted": "2.0",
+   "amountInUsd": "1.999178000000",
+   "minAmountIn": "2000000",
+   "amountOut": "1989393051204959400",
+   "amountOutFormatted": "1.9893930512049594",
+   "amountOutUsd": "1.988575410661",
+   "minAmountOut": "1969499120692909806",
+   "timeWhenInactive": "2026-12-20T20:27:09.000Z",
+   "depositAddress": "0x34bd4a4A96E61E698423E560f95f1326c0BC1129",
+   "deadline": "2026-12-20T20:27:09.000Z",
+   "timeEstimate": 40,
+   "refundFee": "2400",
+   "withdrawFee": "10004111692170213"
+  }
+ }
+}</script>
+</main>
+<script src="aot_cr.js"></script>
+<script>
+(function () {
+  'use strict';
+  const AOTCR = globalThis.AOTCR;
+  const DEFAULT_REVEALED = [0, 1, 5, 6, 11];
+
+  const quoteInput = document.getElementById('quoteInput');
+  const statusInput = document.getElementById('statusInput');
+  const quoteFile = document.getElementById('quoteFile');
+  const statusFile = document.getElementById('statusFile');
+  const slotChecks = document.getElementById('slotChecks');
+  const selectedCount = document.getElementById('selectedCount');
+  const rootOut = document.getElementById('rootOut');
+  const buildMsg = document.getElementById('buildMsg');
+  const buildError = document.getElementById('buildError');
+  const inputWarning = document.getElementById('inputWarning');
+  const statusNote = document.getElementById('statusNote');
+  const downloadReceipt = document.getElementById('downloadReceipt');
+  const downloadView = document.getElementById('downloadView');
+  const downloadFull = document.getElementById('downloadFull');
+
+  let receipt = null;
+  let fullView = null;
+  let hasStatus = false;
+
+  function setError(message) {
+    buildError.textContent = message || '';
+    buildError.className = message ? 'error' : 'error ok';
+  }
+
+  function disableDownloads() {
+    downloadReceipt.disabled = true;
+    downloadView.disabled = true;
+    downloadFull.disabled = true;
+  }
+
+  function buildCheckboxes() {
+    slotChecks.textContent = '';
+    AOTCR.SLOT_KEYS.forEach((key, idx) => {
+      const label = document.createElement('label');
+      label.className = 'slot-check';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = String(idx);
+      cb.checked = DEFAULT_REVEALED.indexOf(idx) !== -1;
+      cb.addEventListener('change', updateSelectedCount);
+      const code = document.createElement('code');
+      code.textContent = String(idx);
+      const span = document.createElement('span');
+      span.textContent = key;
+      label.appendChild(cb);
+      label.appendChild(code);
+      label.appendChild(span);
+      slotChecks.appendChild(label);
+    });
+    updateSelectedCount();
+  }
+
+  function selectedIndexes() {
+    const boxes = slotChecks.querySelectorAll('input[type="checkbox"]');
+    const out = [];
+    for (const cb of boxes) {
+      if (cb.checked) out.push(Number(cb.value));
+    }
+    out.sort((a, b) => a - b);
+    return out;
+  }
+
+  function setSelected(indexes) {
+    const wanted = new Set(indexes);
+    const boxes = slotChecks.querySelectorAll('input[type="checkbox"]');
+    for (const cb of boxes) cb.checked = wanted.has(Number(cb.value));
+    updateSelectedCount();
+  }
+
+  function updateSelectedCount() {
+    selectedCount.textContent = `${selectedIndexes().length} of 17 slots revealed in view.json`;
+  }
+
+  function parseJsonField(text, label) {
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (e) {
+      throw new Error(`${label}: invalid JSON: ${e.message}`);
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(`${label}: expected a JSON object`);
+    }
+    return parsed;
+  }
+
+  function downloadJson(obj, filename) {
+    const blob = new Blob([JSON.stringify(obj, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function onBuild() {
+    setError('');
+    inputWarning.classList.add('hidden');
+    inputWarning.textContent = '';
+    buildMsg.textContent = '';
+    receipt = null;
+    fullView = null;
+    hasStatus = false;
+    disableDownloads();
+    rootOut.textContent = '--';
+    statusNote.textContent = 'No receipt built yet.';
+
+    try {
+      const quoteText = quoteInput.value.trim();
+      if (!quoteText) throw new Error('Paste a /v0/quote response or click Load sample quote.');
+      const quoteData = parseJsonField(quoteText, 'Quote JSON');
+      const statusText = statusInput.value.trim();
+      let statusData = statusText ? parseJsonField(statusText, 'Status JSON') : null;
+
+      let quote = quoteData;
+      let warning = '';
+      if (quoteData.quoteResponse && typeof quoteData.quoteResponse === 'object') {
+        quote = quoteData.quoteResponse;
+        if (!statusData) statusData = quoteData;
+        warning = 'quote from /v0/status may miss quoteWaitingTimeMs; strict 1Click signature check needs the original /v0/quote';
+      }
+      if (!quote.quoteRequest || typeof quote.quoteRequest !== 'object' || !quote.quote) {
+        throw new Error('Quote JSON must be a /v0/quote response with quoteRequest and quote.');
+      }
+      if (warning) {
+        inputWarning.textContent = warning;
+        inputWarning.classList.remove('hidden');
+      }
+
+      const built = await AOTCR.buildReceipt(quote, statusData, {});
+      receipt = built;
+      if (statusData) {
+        fullView = await AOTCR.buildFull(built);
+        hasStatus = true;
+      }
+      rootOut.textContent = built.merkle.root;
+      statusNote.textContent = hasStatus
+        ? 'Receipt built. Status supplied: full.json is available.'
+        : 'Receipt built without status: slot 16 is null and full.json download is disabled.';
+      buildMsg.textContent = 'Built 17 slots and Merkle root.';
+      downloadReceipt.disabled = false;
+      downloadView.disabled = false;
+      downloadFull.disabled = !hasStatus;
+    } catch (e) {
+      setError(e && e.message ? e.message : String(e));
+    }
+  }
+
+  quoteFile.addEventListener('change', async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    quoteInput.value = await file.text();
+  });
+
+  statusFile.addEventListener('change', async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    statusInput.value = await file.text();
+  });
+
+  document.getElementById('loadSample').addEventListener('click', () => {
+    quoteInput.value = document.getElementById('sampleQuote').textContent.trim();
+    statusInput.value = document.getElementById('sampleStatus').textContent.trim();
+    setSelected(DEFAULT_REVEALED);
+    setError('');
+    buildMsg.textContent = 'Sample quote and status loaded. Click Build receipt.';
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    quoteInput.value = '';
+    statusInput.value = '';
+    quoteFile.value = '';
+    statusFile.value = '';
+    setSelected(DEFAULT_REVEALED);
+    receipt = null;
+    fullView = null;
+    hasStatus = false;
+    rootOut.textContent = '--';
+    buildMsg.textContent = '';
+    setError('');
+    inputWarning.classList.add('hidden');
+    inputWarning.textContent = '';
+    statusNote.textContent = 'No receipt built yet.';
+    disableDownloads();
+  });
+
+  document.getElementById('minimalBtn').addEventListener('click', () => setSelected([0, 1]));
+  document.getElementById('allBtn').addEventListener('click', () => setSelected(Array.from({ length: 17 }, (_, i) => i)));
+  document.getElementById('buildBtn').addEventListener('click', onBuild);
+
+  downloadReceipt.addEventListener('click', () => {
+    if (receipt) downloadJson(receipt, 'receipt.aot.json');
+  });
+  downloadView.addEventListener('click', async () => {
+    if (!receipt) return;
+    try {
+      const view = await AOTCR.buildView(receipt, selectedIndexes());
+      downloadJson(view, 'view.json');
+    } catch (e) {
+      setError(e && e.message ? e.message : String(e));
+    }
+  });
+  downloadFull.addEventListener('click', () => {
+    if (fullView) downloadJson(fullView, 'full.json');
+  });
+
+  buildCheckboxes();
+})();
+</script>
+</body>
+</html>
