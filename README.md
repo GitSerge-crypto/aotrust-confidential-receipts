@@ -20,6 +20,8 @@ AOTrust works as a blind root notary. The server receives a 32-byte Merkle root 
 - `src/aot_cr.py`: standard-library receipt primitives (canonical JSON, leaf hashing, Merkle tree, proofs, schema validation).
 - `bundle.py`: CLI for building receipts and selective/full views.
 - `verify.html`: self-contained offline verifier (inline Ed25519, no CDN, optional NEAR RPC check by button).
+- `aot_cr.js`: shared JavaScript module (canonical JSON, leaf/node hashing, Merkle proofs, receipt/view/full builders); cross-language tested against the Python implementation.
+- `builder.html`: browser receipt builder (load a 1Click quote, pick revealed slots, download receipt/view/full).
 - `index.html`: landing page for GitHub Pages.
 - `examples/2026-12-17/`: live example based on a real NEAR Intents swap, including receipt, selective view, full audit view, PDR and anchor proof.
 - `tests/test_aot_cr.py`: pytest suite.
@@ -69,7 +71,9 @@ So the anchor chain is two-tier: receipt root `ce738f9f...` (AOT-CR1) -> the com
 
 ## Quickstart
 
-Build a receipt from the original `/v0/quote` response and the `/v0/status` response. Slot 15 (`raw_1click_quote`) must be the original quote response, so pass it with `--quote`:
+Build a receipt in the browser: open `builder.html`, press Load sample quote, pick the fields to reveal, and download `receipt.aot.json`, `view.json` or `full.json`. A browser-built receipt is a local draft (no PDR, no anchor): `verify.html` shows `ANCHOR: DRAFT` until you notarize the root and add the anchor.
+
+Or build from the command line. Build a receipt from the original `/v0/quote` response and the `/v0/status` response. Slot 15 (`raw_1click_quote`) must be the original quote response, so pass it with `--quote`:
 
 ```bash
 python3 bundle.py build \
@@ -197,6 +201,7 @@ Built during the BNB Privacy Hackathon (2026-12-15 to 2027-01-15): the AOT-CR1 r
 
 - Repository: https://github.com/GitSerge-crypto/aotrust-confidential-receipts
 - Verifier: `verify.html` (GitHub Pages)
+- Builder: `builder.html` (GitHub Pages)
 - Live example verification: https://verify.aotrust.link/s/88f40035
 - Example folder: `examples/2026-12-17/`
 - Notary public key: https://api.aotrust.link/v1/notary/pubkey
