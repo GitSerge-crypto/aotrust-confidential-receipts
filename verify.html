@@ -151,7 +151,7 @@
         <button id="loadExampleView" type="button">Load example: selective view</button>
         <button id="loadExampleFull" type="button">Load example: full audit view</button>
       </div>
-      <p class="note">Everything is verified locally in this page. The only network request is the optional NEAR mainnet check. The two example buttons fetch the sample files (examples/2026-12-19) from this site; the file picker accepts any view.json / full.json you saved.</p>
+      <p class="note">Everything is verified locally in this page. The only network request is the optional NEAR mainnet check. The two example buttons fetch the sample files (examples/2026-12-19) from this site and then run the optional NEAR mainnet check, so ANCHOR reaches VERIFIED LIVE; the file picker accepts any view.json / full.json you saved.</p>
     </div>
   </div>
 
@@ -1950,6 +1950,12 @@ async function loadExample(path) {
     const r = await fetch(path, {cache: 'no-store'});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     parseAndLoad(await r.text(), path.split('/').pop());
+    // after an example is loaded: run the optional NEAR mainnet check automatically
+    // (so ANCHOR reaches VERIFIED LIVE without an extra click; offline manual loads stay offline-first)
+    setTimeout(() => {
+      const b = Array.from(document.querySelectorAll('button')).find(x => /Check NEAR mainnet root/i.test(x.innerText || ''));
+      if (b && !b.disabled) b.click();
+    }, 60);
   } catch (e) {
     const le = document.getElementById('loadError');
     le.className = 'verdict invalid';
