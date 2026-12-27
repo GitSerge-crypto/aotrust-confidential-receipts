@@ -147,7 +147,11 @@
       <div class="row" style="justify-content:center">
         <input id="file" type="file" accept="application/json,.json">
       </div>
-      <p class="note">Everything is verified locally in this page. The only network request is the optional NEAR mainnet check.</p>
+      <div class="row" style="justify-content:center;margin-top:8px">
+        <button id="loadExampleView" type="button">Load example: selective view</button>
+        <button id="loadExampleFull" type="button">Load example: full audit view</button>
+      </div>
+      <p class="note">Everything is verified locally in this page. The only network request is the optional NEAR mainnet check. The two example buttons fetch the sample files (examples/2026-12-19) from this site; the file picker accepts any view.json / full.json you saved.</p>
     </div>
   </div>
 
@@ -167,6 +171,7 @@
     <div class="row" style="margin-top:10px">
       <input id="anchorProofFile" type="file" accept="application/json,.json">
       <button id="applyAnchorProof" type="button">Apply anchor proof</button>
+      <button id="loadExampleProof" type="button">Load example proof</button>
     </div>
     <div id="anchorProofMsg" class="proof-msg"></div>
   </div>
@@ -1933,6 +1938,36 @@ document.getElementById('file').addEventListener('change', async (ev) => {
   if (!file) return;
   const text = await file.text();
   parseAndLoad(text, file.name);
+});
+
+const _examples = {
+  view: './examples/2026-12-19/view.json',
+  full: './examples/2026-12-19/full.json',
+  proof: './examples/2026-12-19/anchor_proof_293.json'
+};
+async function loadExample(path) {
+  try {
+    const r = await fetch(path, {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    parseAndLoad(await r.text(), path.split('/').pop());
+  } catch (e) {
+    const le = document.getElementById('loadError');
+    le.className = 'verdict invalid';
+    le.textContent = 'Could not fetch ' + path + ' (offline?). Save the file and use the file picker instead.';
+    le.classList.remove('hidden');
+  }
+}
+document.getElementById('loadExampleView').addEventListener('click', () => loadExample(_examples.view));
+document.getElementById('loadExampleFull').addEventListener('click', () => loadExample(_examples.full));
+document.getElementById('loadExampleProof').addEventListener('click', async () => {
+  try {
+    const r = await fetch(_examples.proof, {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    document.getElementById('anchorProofInput').value = await r.text();
+    applyPastedAnchorProof();
+  } catch (e) {
+    document.getElementById('anchorProofMsg').textContent = 'Could not fetch the example proof (offline?).';
+  }
 });
 
 const drop = document.getElementById('drop');
