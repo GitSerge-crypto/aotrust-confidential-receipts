@@ -1952,10 +1952,12 @@ async function loadExample(path) {
     parseAndLoad(await r.text(), path.split('/').pop());
     // after an example is loaded: run the optional NEAR mainnet check automatically
     // (so ANCHOR reaches VERIFIED LIVE without an extra click; offline manual loads stay offline-first)
-    setTimeout(() => {
+    (function autoRpc(tries) {
+      if (tries <= 0) return;
       const b = Array.from(document.querySelectorAll('button')).find(x => /Check NEAR mainnet root/i.test(x.innerText || ''));
-      if (b && !b.disabled) b.click();
-    }, 60);
+      if (b && !b.disabled) { b.click(); return; }
+      setTimeout(() => autoRpc(tries - 1), 200);
+    })(40);
   } catch (e) {
     const le = document.getElementById('loadError');
     le.className = 'verdict invalid';
